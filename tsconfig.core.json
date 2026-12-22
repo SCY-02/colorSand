@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "CommonJS", "strict": true,
+    "outDir": ".test-output", "rootDir": "assets/scripts", "skipLibCheck": true
+  },
+  "include": ["assets/scripts/core/**/*.ts"]
+}
