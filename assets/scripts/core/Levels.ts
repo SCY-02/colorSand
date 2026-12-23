@@ -42,10 +42,10 @@ export const LEVELS: readonly Level[] = [
     level(4, '绿色小树', '黄砂与蓝砂接触可调成绿砂，连成三格后再收集。', 30, [3, 5, 5, 1], [['tree', G, 6], ['sun', Y, 6]]),
     level(5, '橙色小鱼', '先填海水，暂存的橙砂将在小鱼解锁时自动落下。', 32, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
     level(6, '紫色蝴蝶', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 32, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
-    level(7, '彩虹花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 38, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
-    level(8, '海边小屋', '先铺海水，再收集橙砂盖小屋。', 39, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
-    level(9, '森林小鹿', '可以用调色瓶补齐一条三连。小鹿最后上色。', 44, [4, 4, 4, 1.8, 1.7, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
-    level(10, '春日小猫', '天空与太阳、草地与花朵、小猫与蝴蝶，依次解锁。', 49, [4, 4, 4, 1.6, 1.6, 1.5],
+    level(7, '彩虹花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 28, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
+    level(8, '海边小屋', '先铺海水，再收集橙砂盖小屋。', 30, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
+    level(9, '森林小鹿', '可以用调色瓶补齐一条三连。小鹿最后上色。', 31, [4, 4, 4, 1.8, 1.7, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
+    level(10, '春日小猫', '天空与太阳、草地与花朵、小猫与蝴蝶，依次解锁。', 36, [4, 4, 4, 1.6, 1.6, 1.5],
         [['sky', B, 18], ['sun', Y, 9], ['ground', G, 15, 1], ['flowers', R, 9, 1], ['cat', O, 12, 2], ['butterfly', P, 6, 2]]),
 ];
 
@@ -63,5 +63,6 @@ export function validateLevel(config: Level): void {
         Array.from({ length: stages.size }, (_, i) => i).some(i => !stages.has(i)) ||
         config.weights.length > 6 || config.weights.some(w => !Number.isFinite(w) || w < 0) ||
         !Number.isSafeInteger(config.steps) || config.steps < 1) throw new Error('关卡配置无效：' + config.name);
-    if (!new Board(config).legal(new Board(config).generate(new Random(config.seed))).length) throw new Error('关卡无法开始');
+    const board = new Board(config);
+    if (!board.legal(board.generate(new Random(config.seed))).length) throw new Error('关卡无法开始');
 }

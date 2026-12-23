@@ -6,6 +6,10 @@ import game from '../.test-output/core/Game.js';
 import levels from '../.test-output/core/Levels.js';
 import ledger from '../.test-output/core/Ledger.js';
 import artwork from '../.test-output/core/Artwork.js';
+import random from '../.test-output/core/Random.js';
+import timeline from '../.test-output/core/Timeline.js';
+import layout from '../.test-output/core/Layout.js';
+import saves from '../.test-output/core/Save.js';
 
 const { Sand: C } = palette;
 const { Game, Phase } = game;
@@ -26,7 +30,7 @@ test('special patterns reserve one cell and intersections are unique', () => {
     ]) {
         const g = Array.from({ length: 25 }, (_, i) => ({ color: indexes.includes(i) ? 3 : (i % 5 + Math.floor(i / 5)) % 3 }));
         const r = b.resolve(g);
-        assert.equal(r.creation?.kind, expected);
+        assert.equal(r.creations[0]?.kind, expected);
         assert.equal(r.removed.length, indexes.length - 1);
     }
 });
@@ -80,6 +84,165 @@ test('every painting has a distinct playable color mask within the texture', () 
         a.sand.forEach((value,i)=>{if(value) assert.equal(a.mask[i],1);});
     }
 });
+test('vertical matches, cross intersections, and actual mixed-color elimination', () => {
+    const b = new board.Board({ columns:5, rows:5, weights:[1,1,1], infection:true, specials:false });
+    const g = Array.from({ length:25 }, (_, i) => ({color:(i%5+Math.floor(i/5))%3}));
+    for (const at of [2,7,12,11,13]) g[at] = {color:C.Green};
+    const result=b.resolve(g);
+    assert.equal(b.lines(g).some(line=>line.axis==='column'),true);
+    assert.deepEqual(result.removed,[2,7,11,12,13]);
+    assert.deepEqual(result.units,[0,0,0,5,0,0]);
+    assert.deepEqual(result.infections,[]);
+});
+test('infection counts eligible neighbors per original color and uses stable ties', () => {
+    const b = new board.Board({columns:5,rows:5,weights:[1,1,1],infection:true,specials:false});
+    const cells = Array.from({length:25},(_,i)=>({color:3+(i%5+Math.floor(i/5))%3}));
+    for (const i of [7,8,9,17,18,19]) cells[i]={color:C.Red};
+    for (const i of [6,11,16]) cells[i]={color:C.Yellow};
+    cells[12]={color:C.Blue};
+    for (const grid of [cells, cells.map((tile,i)=>[17,18,19].includes(i)?{color:C.Orange}:tile)]) {
+        assert.deepEqual(b.resolve(grid).infections.find(hit=>hit.at===12),{at:12,from:7,color:C.Purple});
+    }
+    const yellowWins = cells.map((tile,i)=>[7,8,9,17,18,19].includes(i)?{color:4+(i%2)}:tile);
+    assert.equal(b.resolve(yellowWins).infections.find(hit=>hit.at===12).color,C.Green);
+});
+test('gravity preserves column order and deterministic replenishment', () => {
+    const b = new board.Board({columns:3,rows:3,weights:[1,1,1],infection:false,specials:false});
+    const cells = [0,1,2,1,2,0,2,0,1].map(color=>({color}));
+    const result = b.fall(cells,[3,6,8],new random.Random(513));
+    assert.deepEqual(result,b.fall(cells,[3,6,8],new random.Random(513)));
+    assert.equal(result.grid[6],cells[0]);
+    assert.equal(result.grid[8],cells[5]);
+    assert.equal(result.grid[5],cells[2]);
+    assert.ok(result.falls.some(f=>f.to===6&&f.from===0&&f.distance===2));
+    assert.equal(result.falls.filter(f=>f.from<0).length,3);
+});
+test('deadlocked board can be shuffled freely without adding a match', () => {
+    const b = new board.Board({columns:3,rows:3,weights:[1,1,1],infection:false,specials:false});
+    const cells = [0,1,2,1,2,0,2,0,1].map(color=>({color}));
+    assert.equal(b.legal(cells).length,0);
+    const shuffled=b.shuffle(cells,new random.Random(97));
+    assert.equal(b.lines(shuffled).length,0);
+    assert.ok(b.legal(shuffled).length);
+    assert.deepEqual(shuffled.map(t=>t.color).sort(),cells.map(t=>t.color).sort());
+});
+test('manual shuffle keeps ordinary and special tile inventories across the full sized board', () => {
+    const model = new Game(levels.LEVELS[0]);
+    for (let seed=1; seed<=40; seed++) {
+        const rng = new random.Random(seed);
+        const original = model.board.generate(rng);
+        original[11] = {...original[11],special:'burst'};
+        original[29] = {...original[29],special:'column'};
+        const shuffled=model.board.shuffle(original,rng);
+        const contents=grid=>grid.map(tile=>tile.color+':' +(tile.special??'')).sort();
+        assert.deepEqual(contents(shuffled),contents(original));
+        assert.equal(model.board.lines(shuffled).length,0);
+        assert.ok(model.board.legal(shuffled).length);
+    }
+});
+test('special effects chain without paying protected tiles or duplicate targets', () => {
+    const b = new board.Board({columns:5,rows:5,weights:[1,1,1],infection:false,specials:true});
+    const cells=Array.from({length:25},(_,i)=>({color:(i%5+Math.floor(i/5))%3}));
+    cells[0]={color:C.Purple,special:'row'};
+    cells[1]={color:C.Purple};
+    cells[2]={color:C.Purple};
+    cells[4]={color:C.Yellow,special:'column'};
+    const result=b.resolve(cells);
+    assert.deepEqual(result.removed,[0,1,2,3,4,9,14,19,24]);
+    assert.equal(result.units.reduce((a,b)=>a+b,0),9);
+    assert.equal(result.units[C.Purple],3);
+});
+test('independent matches create separate specials and rainbow removal uses its swapped target', () => {
+    const b = new board.Board({columns:5,rows:5,weights:[1,1,1],infection:false,specials:true});
+    const cells=Array.from({length:25},(_,i)=>({color:(i%5+Math.floor(i/5))%3}));
+    for(const i of [0,1,2,3]) cells[i]={color:C.Green};
+    for(const i of [20,21,22,23,24]) cells[i]={color:C.Orange};
+    const result=b.resolve(cells,{a:21,b:22});
+    assert.deepEqual(result.creations,[{at:0,kind:'row'},{at:22,kind:'rainbow'}]);
+    const clean=b.generate(new random.Random(65));
+    clean[0]={...clean[0],special:'rainbow'};
+    const target=clean[1].color;
+    const rainbow=b.resolve(b.swapped(clean,{a:0,b:1}),{a:0,b:1});
+    assert.equal(rainbow.units[target],clean.filter(tile=>tile.color===target).length);
+    assert.ok(rainbow.removed.includes(1));
+});
+test('same-color regions settle in sequence with a chain of unlocks', () => {
+    const l=new ledger.Ledger([
+        {id:'clouds',title:'云',color:C.Blue,units:2,stage:0},{id:'water',title:'海',color:C.Blue,units:2,stage:0},
+        {id:'sun',title:'太阳',color:C.Yellow,units:4,stage:1},{id:'flowers',title:'花',color:C.Red,units:2,stage:2},
+    ]);
+    l.accept([6,7,0,0,0,0]); l.settle();
+    l.accept([0,0,5,0,0,0]);
+    assert.deepEqual(l.settle().map(({region,count,release})=>[region,count,release]),[[0,2,false],[1,2,false],[2,4,true],[3,2,true]]);
+    assert.deepEqual(l.state.stored,[4,3,1,0,0,0]);
+    assert.deepEqual(l.settle(),[]);
+    l.assert();
+});
+test('paint with no match consumes no sand and can restore a full undo snapshot', () => {
+    const g = new Game(levels.LEVELS[4]);
+    const before = g.snapshot();
+    const at=g.grid.findIndex(tile=>tile.color!==C.Purple);
+    const turn=g.recolor(at,C.Purple);
+    assert.equal(turn.rounds.length,0);
+    g.finish();
+    assert.deepEqual(g.snapshot().ledger,before.ledger);
+    assert.equal(g.steps,before.steps);
+    assert.ok(g.undo());
+    assert.deepEqual(g.snapshot().grid,before.grid);
+    assert.equal(g.tools.paint,before.tools.paint);
+});
+test('timeline cancellation never emits a stale completion, normal timeline completes exactly once', () => {
+    const order=[];
+    const cues=[{id:'swap',seconds:.15},{id:'tint',seconds:.20},{id:'fall',seconds:.22}];
+    const stopped=new timeline.Timeline(cues,c=>order.push(c.id),()=>{},()=>order.push('complete'));
+    stopped.tick(.17); stopped.cancel(); stopped.tick(3);
+    assert.deepEqual(order,['swap','tint']);
+    const run=new timeline.Timeline(cues,c=>order.push(c.id),()=>{},()=>order.push('complete'));
+    run.tick(1); run.tick(1);
+    assert.deepEqual(order,['swap','tint','swap','tint','fall','complete']);
+});
+test('safe area keeps all portrait content inside the screen and rectangular board cells square', () => {
+    for (const [width,height] of [[320,568],[390,844],[800,900],[1024,768]]) {
+        const gaps={top:50,right:5,bottom:20,left:15};
+        const f=layout.fit(width,height,gaps);
+        assert.ok(f.scale*750+gaps.left+gaps.right<=width+1e-8);
+        assert.ok(f.scale*1624+gaps.top+gaps.bottom<=height+1e-8);
+    }
+    assert.equal(layout.cellAt(-61,-10,60,7,4),16);
+    assert.equal(layout.swipeNeighbor(3,0,-131,60,7,4),10);
+    assert.equal(layout.swipeNeighbor(6,90,0,60,7,4),-1);
+});
+test('save migrates old unlocks, validates preferences and tolerates invalid JSON', () => {
+    const values=new Map([['colorsand-unlocked-v1','2'],['colorsand-art-v1-1','1']]);
+    const port={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+    const migrated = new saves.Save(port,10);
+    assert.deepEqual(migrated.data.gallery,[1]);
+    assert.equal(migrated.data.unlocked,2);
+    migrated.win(2); migrated.win(2); migrated.update({volume:9,quality:'bad'});
+    const loaded=new saves.Save(port,10);
+    assert.deepEqual(loaded.data.completed,[1,2]);
+    assert.equal(loaded.data.preferences.quality,'high');
+    assert.equal(loaded.data.preferences.volume,1);
+    values.set('colorsand-save','{');
+    assert.equal(new saves.Save(port,10).data.version,1);
+});
+test('every default level seed can finish using goal-aware legal swaps alone', () => {
+    for (const config of levels.LEVELS) {
+        const model = new Game(config);
+        const candidates = model.grid.flatMap((_, a) => model.board.neighbors(a)
+            .filter(b=>b>a).map(b=>({a,b})));
+        assert.deepEqual(model.board.legal(model.grid),candidates.filter(move=>model.preview(move).removed.length));
+        assert.equal(model.preview({a:1.1,b:2.1}),undefined);
+        assert.equal(model.preview({a:999,b:0}),undefined);
+        while (model.phase === Phase.Ready) {
+            const move = model.hint(false);
+            assert.ok(move);
+            assert.ok(model.swap(move)?.valid);
+            model.finish();
+        }
+        assert.equal(model.phase,Phase.Won,config.name);
+    }
+});
 test('100 deterministic seeded sessions per level maintain invariants', () => {
     const metrics=[];
     for(const config of levels.LEVELS){
@@ -88,18 +251,22 @@ test('100 deterministic seeded sessions per level maintain invariants', () => {
         const obtained=[0,0,0,0,0,0];
         for(let seed=1;seed<=100;seed++){
             const g=new Game(config,seed);
+            const currentStart=turns;
+            const chooser = new random.Random(seed * 4021771 + config.id * 891643);
             assert.deepEqual(g.grid,new Game(config,seed).grid);
             let at90=-1;
             while(g.phase===Phase.Ready){
                 assert.equal(g.board.lines(g.grid).length,0);
                 const moves=g.board.legal(g.grid);
                 assert.ok(moves.length);
-                const m=moves[(seed*937+g.steps*173)%moves.length];
+                const m=moves[chooser.int(moves.length)];
                 const turn=g.swap(m);
                 assert.ok(turn?.valid);
                 assert.ok(turn.rounds.length<80);
+                assert.equal(g.steps,config.steps - ((turns - currentStart) + 1));
                 g.finish();
                 g.ledger.assert();
+                assert.deepEqual(g.ledger.state.pending,[0,0,0,0,0,0]);
                 if(at90<0 && g.ledger.progress>=.9 && g.ledger.progress<1) at90=g.steps;
                 turns++; chains+=turn.rounds.length;
             }
@@ -112,5 +279,7 @@ test('100 deterministic seeded sessions per level maintain invariants', () => {
         }
         metrics.push({id:config.id, avgSteps:turns/100, wavesPerMove:+(chains/turns).toFixed(2), wins, lateSteps:lateFinish?+(late/lateFinish).toFixed(2):null, shuffles, avgSand:obtained.map(n=>n/100)});
     }
+    assert.ok(metrics.some(row=>row.shuffles>0));
+    assert.ok(metrics.every(row=>row.wins>0));
     console.log(JSON.stringify(metrics));
 });

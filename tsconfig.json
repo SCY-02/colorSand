@@ -1,5 +1,12 @@
 {
   "extends": "./temp/tsconfig.cocos.json",
-  "compilerOptions": { "strict": true, "noEmit": true, "skipLibCheck": true },
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "lib": ["ES2021", "DOM"],
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false
+  },
   "include": ["assets/scripts/**/*.ts", "temp/declarations/**/*.d.ts"]
 }

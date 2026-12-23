@@ -4,6 +4,7 @@ import { Random } from './Random';
 
 export const ART_WIDTH = 240;
 export const ART_HEIGHT = 160;
+const MAX_ACTIVE_PER_REGION = 1024;
 const W = ART_WIDTH;
 const H = ART_HEIGHT;
 const ell = (x: number, y: number, cx: number, cy: number, rx: number, ry: number) =>
@@ -39,9 +40,9 @@ const cloud = (x: number, y: number, cx: number, cy: number, s: number) =>
 const hills = (x: number) => 97 - 17 * Math.sin(x / 48) + 5 * Math.cos(x / 22);
 const ORDER: Shape[] = ['sky', 'clouds', 'ground', 'water', 'sun', 'tree', 'house', 'deer', 'fish', 'cat', 'flowers', 'butterfly'];
 
-function shape(id: Shape, x: number, y: number, single: boolean, cat: boolean): boolean {
+function shape(id: Shape, x: number, y: number, single: boolean, cat: boolean, field: boolean, hasClouds: boolean): boolean {
     switch (id) {
-        case 'sky': return !cloud(x, y, 40, 40, 23) && !cloud(x, y, 153, 25, 15);
+        case 'sky': return hasClouds || (!cloud(x, y, 40, 40, 23) && !cloud(x, y, 153, 25, 15));
         case 'clouds': return cloud(x, y, 48, 50, 30) || cloud(x, y, 145, 41, 37) || cloud(x, y, 207, 70, 20);
         case 'sun': {
             const dx = x - (single ? 120 : 198);
@@ -53,7 +54,7 @@ function shape(id: Shape, x: number, y: number, single: boolean, cat: boolean): 
         }
         case 'ground': return y > hills(x);
         case 'water': return y > 88 + 7 * Math.sin(x / 26);
-        case 'flowers': return single || (!cat && !garden.some(([, cy]) => y > cy - 13))
+        case 'flowers': return !field
             ? petal(x, y, 113, 83, 42) || petal(x, y, 66, 120, 17) || petal(x, y, 175, 121, 22)
             : garden.some(([cx, cy, size]) => petal(x, y, cx, cy, size)) ||
               (cat && (ell(x, y, 118, 108, 28, 6) || polygon(x, y, [140, 106, 154, 105, 163, 121, 154, 124, 158, 138, 143, 130])));
@@ -61,8 +62,8 @@ function shape(id: Shape, x: number, y: number, single: boolean, cat: boolean): 
             ell(x, y, 118, 119, 43, 27) || ell(x, y, 101, 141, 16, 8) || ell(x, y, 136, 141, 16, 8) ||
             (ell(x, y, 163, 114, 27, 25) && !ell(x, y, 156, 110, 24, 18));
         case 'butterfly': {
-            const dx = (x - (cat ? 200 : 164)) / (cat ? 1 : 1.9);
-            const dy = (y - (cat ? 81 : 62)) / (cat ? 1 : 1.9);
+            const dx = (x - (cat ? 200 : field ? 137 : 164)) / (cat ? 1 : field ? 1.45 : 1.9);
+            const dy = (y - (cat ? 81 : field ? 55 : 62)) / (cat ? 1 : field ? 1.45 : 1.9);
             return ell(Math.abs(dx), dy, 9, -6, 8, 10) || ell(Math.abs(dx), dy, 7, 7, 6, 7) || ell(dx, dy, 0, 0, 2.5, 11);
         }
         case 'tree': return ell(x, y, 99, 65, 37, 31) || ell(x, y, 123, 49, 33, 30) ||
@@ -92,25 +93,31 @@ export class Artwork {
     readonly tinted = new Uint8Array(W * H * 4);
     readonly order: number[][];
     readonly entries: number[][];
-    readonly active: number[][];
+    private readonly active: Uint32Array[];
+    private readonly activeCount: Uint16Array;
     readonly amounts: number[];
     private readonly random = new Random(2468);
     private readonly entryCursor: number[];
+    private readonly baseCursor: number[];
     private readonly limit: number[];
 
     constructor(readonly regions: readonly Region[]) {
         this.order = regions.map(() => []);
         this.entries = regions.map(() => []);
-        this.active = regions.map(() => []);
+        this.active = regions.map(() => new Uint32Array(MAX_ACTIVE_PER_REGION));
+        this.activeCount = new Uint16Array(regions.length);
         this.amounts = regions.map(() => 0);
         this.entryCursor = regions.map(() => 0);
+        this.baseCursor = regions.map(() => 0);
         this.limit = regions.map(() => 0);
         const ordered = ORDER.flatMap(id => regions.flatMap((region, index) => region.id === id ? [index] : []));
         const cat = regions.some(region => region.id === 'cat');
+        const field = regions.some(region => region.id === 'ground');
+        const hasClouds = regions.some(region => region.id === 'clouds');
         for (const i of ordered) {
             const id = regions[i].id;
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                if (shape(id, x, y, regions.length === 1, cat)) this.mask[y * W + x] = i + 1;
+                if (shape(id, x, y, regions.length === 1, cat, field, hasClouds)) this.mask[y * W + x] = i + 1;
             }
         }
         for (let i = 0; i < this.mask.length; i++) {
@@ -125,7 +132,7 @@ export class Artwork {
             const edge = region >= 0 && ((x > 0 && this.mask[i - 1] !== region + 1) ||
                 (x < W - 1 && this.mask[i + 1] !== region + 1) || (y > 0 && this.mask[i - W] !== region + 1) ||
                 (y < H - 1 && this.mask[i + W] !== region + 1));
-            const detail = region >= 0 ? this.detail(regions[region].id, x, y, cat) : undefined;
+            const detail = region >= 0 ? this.detail(regions[region].id, x, y, cat, field) : undefined;
             const shade = region < 0 ? [246, 232, 207] : edge ? [197, 169, 133] : [238, 221, 192];
             const color = region < 0 ? shade : detail ?? (edge ? pigment[regions[region].color].map(v => v * .71) : pigment[regions[region].color]);
             for (let c = 0; c < 3; c++) {
@@ -136,12 +143,23 @@ export class Artwork {
         }
         for (const cells of this.order) cells.sort((a, b) => Math.floor(b / W) - Math.floor(a / W) ||
             hash(a % W, a / W | 0) - hash(b % W, b / W | 0));
+        for (const entries of this.entries) {
+            // Feed separated pockets in a reproducible order without a left-to-right bias.
+            for (let i = entries.length - 1; i > 0; i--) {
+                const k = this.random.int(i + 1);
+                [entries[i], entries[k]] = [entries[k], entries[i]];
+            }
+        }
         this.pixels.set(this.base);
     }
 
-    private detail(id: Shape, x: number, y: number, cat: boolean): number[] | undefined {
+    private detail(id: Shape, x: number, y: number, cat: boolean, field: boolean): number[] | undefined {
         if (id === 'cat') {
             if (ell(x, y, 94, 69, 3, 5) || ell(x, y, 142, 69, 3, 5) || ell(x, y, 118, 79, 3.4, 2.3)) return INK;
+            const d = Math.abs(x - 118);
+            if (d > 29 && d < 52 && (Math.abs(y - 81 + (d - 40) * .16) < .56 ||
+                Math.abs(y - 87 - (d - 41) * .19) < .56)) return EARTH;
+            if (d < 9 && Math.abs(y - 84 - 2 * Math.sin(d * .38)) < .7) return INK;
             if (polygon(x, y, innerLeft) || polygon(x, y, innerRight) || ell(x, y, 89, 80, 6, 2.7) || ell(x, y, 147, 80, 6, 2.7)) return [229, 139, 123];
             if (ell(x, y, 118, 85, 16, 8) || ell(x, y, 118, 126, 23, 15) || ell(x, y, 102, 142, 14, 5) || ell(x, y, 135, 142, 14, 5)) return CREAM;
             if (y < 58 && y > 46 && [108, 118, 128].some(cx => Math.abs(cx - x) < (58 - y) * .24)) return EARTH;
@@ -162,8 +180,12 @@ export class Artwork {
         }
         if (id === 'flowers' && [...garden, [113, 83, 28], [66, 120, 15], [175, 121, 18]]
             .some(([cx, cy, r]) => ell(x, y, cx, cy, r * .21, r * .21))) return [255, 210, 100];
-        if (id === 'butterfly' && Math.abs(x - (cat ? 200 : 164)) < (cat ? 2 : 3)) return INK;
+        if (id === 'butterfly' && Math.abs(x - (cat ? 200 : field ? 137 : 164)) < (cat ? 2 : 3)) return INK;
         if (id === 'tree' && y > 93 && x > 111 && x < 127) return EARTH;
+        if (id === 'tree' && y > 49 && y < 96 &&
+            (Math.abs(x - 106 + (y - 70) * .2) < 1.2 || Math.abs(x - 141 + (y - 72) * .57) < 1.3)) return [117, 191, 127];
+        if (id === 'ground' && (Math.abs((x + y * .47) % 29 - 16) < .8 ||
+            Math.abs((x - y * .41) % 27 - 12) < 1.1) && (y + x * .31) % 22 > 18) return [112, 163, 95];
         if ((id === 'ground' || id === 'water') && Math.abs(y - (113 + (id === 'water' ? 4 : 9) * Math.sin(x / 39))) < 1.2) return id === 'ground' ? [156, 202, 116] : [192, 227, 236];
         return undefined;
     }
@@ -176,9 +198,10 @@ export class Artwork {
         this.sand.fill(0);
         this.pixels.set(this.base);
         for (let region = 0; region < this.order.length; region++) {
-            this.active[region].length = 0;
+            this.activeCount[region] = 0;
             this.amounts[region] = 0;
             this.entryCursor[region] = 0;
+            this.baseCursor[region] = 0;
             this.target(region, fractions[region]);
             this.complete(region);
         }
@@ -196,31 +219,40 @@ export class Artwork {
         let changed = false;
         for (let region = 0; region < this.order.length; region++) {
             const left = this.limit[region] - this.amounts[region];
+            let activeCount = this.activeCount[region];
             if (this.limit[region] === this.order[region].length && left <= 90) {
-                if (!left && !this.active[region].length) continue;
+                if (!left && !activeCount) continue;
                 this.complete(region);
-                this.active[region].length = 0;
+                this.activeCount[region] = 0;
                 changed = true;
                 continue;
             }
             const active = this.active[region];
             const entries = this.entries[region];
-            const steps = Math.min(left, 140);
+            const steps = Math.min(left, 280);
             for (let n = 0; n < steps; n++) {
                 const entry = entries[this.entryCursor[region]++ % entries.length];
-                if (!this.sand[entry]) {
+                if (!this.sand[entry] && activeCount < active.length) {
                     this.deposit(region, entry);
-                    active.push(entry);
+                    active[activeCount++] = entry;
                     changed = true;
                 } else {
                     // Feed obstructed or disconnected pockets along their lower contour.
-                    const at = this.order[region].find(cell => !this.sand[cell]);
-                    if (at !== undefined) { this.deposit(region, at); changed = true; }
+                    const cells = this.order[region];
+                    let cursor = this.baseCursor[region];
+                    while (cursor < cells.length && this.sand[cells[cursor]]) cursor++;
+                    if (cursor === cells.length) cursor = cells.findIndex(at => !this.sand[at]);
+                    if (cursor >= 0) {
+                        this.baseCursor[region] = cursor + 1;
+                        this.deposit(region, cells[cursor]);
+                        changed = true;
+                    }
                 }
             }
-            for (let j = active.length - 1; j >= 0; j--) {
+            for (let j = activeCount - 1; j >= 0; j--) {
                 let at = active[j];
                 const start = at;
+                let resting = false;
                 for (let drop = 0; drop < 8; drop++) {
                     const below = at + W;
                     const leftFirst = this.random.int(2) === 0;
@@ -230,8 +262,8 @@ export class Artwork {
                         this.open(region, leftFirst ? a : b) ? (leftFirst ? a : b) :
                         this.open(region, leftFirst ? b : a) ? (leftFirst ? b : a) : -1;
                     if (next < 0) {
-                        active[j] = active[active.length - 1];
-                        active.pop();
+                        active[j] = active[--activeCount];
+                        resting = true;
                         break;
                     }
                     at = next;
@@ -240,10 +272,11 @@ export class Artwork {
                     this.sand[start] = 0;
                     for (let c = 0; c < 3; c++) this.pixels[start * 4 + c] = this.base[start * 4 + c];
                     this.deposit(region, at, false);
-                    if (j < active.length && active[j] === start) active[j] = at;
+                    if (!resting) active[j] = at;
                     changed = true;
                 }
             }
+            this.activeCount[region] = activeCount;
         }
         return changed;
     }

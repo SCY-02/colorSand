@@ -18,7 +18,7 @@ export interface Resolution {
     removed: number[];
     units: number[];
     infections: Infection[];
-    creation?: { at: number; kind: Special };
+    creations: { at: number; kind: Special }[];
 }
 export interface Fall { from: number; to: number; distance: number }
 
@@ -27,12 +27,15 @@ export class Board {
 
     constructor(readonly config: BoardConfig) {
         this.count = config.columns * config.rows;
-        if (config.columns < 3 || config.rows < 3 || config.weights.filter(w => w > 0).length < 3) {
+        if (!Number.isInteger(config.columns) || !Number.isInteger(config.rows) || config.columns < 3 || config.rows < 3 ||
+            config.weights.length > 6 || config.weights.some(w => !Number.isFinite(w) || w < 0) ||
+            config.weights.filter(w => w > 0).length < 3) {
             throw new Error('棋盘至少 3×3，生成池至少包含三色');
         }
     }
 
     neighbors(at: number): number[] {
+        if (!Number.isInteger(at) || at < 0 || at >= this.count) return [];
         const { columns } = this.config;
         const result: number[] = [];
         if (at % columns > 0) result.push(at - 1);
@@ -70,11 +73,25 @@ export class Board {
         for (let a = 0; a < this.count; a++) {
             for (const b of this.neighbors(a)) {
                 if (b <= a) continue;
-                if (grid[a].special === 'rainbow' || grid[b].special === 'rainbow') moves.push({ a, b });
-                else if (grid[a].color !== grid[b].color && this.lines(this.swapped(grid, { a, b })).length) moves.push({ a, b });
+                if (grid[a].special === 'rainbow' || grid[b].special === 'rainbow' ||
+                    (grid[a].color !== grid[b].color && (this.formsLine(grid, a, b) || this.formsLine(grid, b, a)))) moves.push({ a, b });
             }
         }
         return moves;
+    }
+
+    private formsLine(grid: Grid, at: number, other: number): boolean {
+        const { columns, rows } = this.config;
+        const color = grid[other].color;
+        const x = at % columns, y = Math.floor(at / columns);
+        const read = (i: number) => i === other ? grid[at].color : grid[i].color;
+        const run = (position: number, end: number, stride: number) => {
+            let count = 1;
+            for (let i = 1; i <= 2 && position >= i && read(at - i * stride) === color; i++) count++;
+            for (let i = 1; i <= 2 && position + i < end && read(at + i * stride) === color; i++) count++;
+            return count >= 3;
+        };
+        return run(x, columns, 1) || run(y, rows, columns);
     }
 
     resolve(grid: Grid, move?: Move): Resolution {
@@ -89,24 +106,11 @@ export class Board {
                 }
             }
         }
-        let creation: Resolution['creation'];
-        if (this.config.specials && !rainbow.size) {
-            const five = lines.find(line => line.cells.length >= 5);
-            const cross = lines.filter(line => line.axis === 'row').flatMap(line => line.cells.filter(
-                at => lines.some(other => other.axis === 'column' && other.cells.includes(at))));
-            const four = lines.find(line => line.cells.length === 4);
-            const pattern = five?.cells ?? (cross.length ? cross : four?.cells);
-            if (pattern) {
-                const eligible = pattern.filter(at => !grid[at].special);
-                const at = [move?.b, move?.a, ...eligible].find(index => index !== undefined && eligible.includes(index));
-                if (at !== undefined) {
-                    creation = { at, kind: five ? 'rainbow' : cross.length ? 'burst' : four!.axis };
-                    removed.delete(at);
-                }
-            }
-        }
+        const creations = this.config.specials && !rainbow.size ? this.specials(grid, lines, move) : [];
+        const protectedCells = new Set(creations.map(tile => tile.at));
+        for (const at of protectedCells) removed.delete(at);
         const add = (at: number) => {
-            if (at !== creation?.at) removed.add(at);
+            if (!protectedCells.has(at)) removed.add(at);
         };
         const { columns, rows } = this.config;
         for (const at of removed) {
@@ -134,16 +138,43 @@ export class Board {
         const ordered = [...removed].sort((a, b) => a - b);
         const units = quantities();
         for (const at of ordered) units[grid[at].color]++;
-        const infections = this.config.infection ? this.infect(grid, removed, creation?.at) : [];
-        return { removed: ordered, units, infections, creation };
+        const infections = this.config.infection ? this.infect(grid, removed, protectedCells) : [];
+        return { removed: ordered, units, infections, creations };
     }
 
-    private infect(grid: Grid, removed: Set<number>, reserved?: number): Infection[] {
+    private specials(grid: Grid, lines: Line[], move?: Move): Resolution['creations'] {
+        const pending = new Set(lines);
+        const creations: Resolution['creations'] = [];
+        while (pending.size) {
+            const first = pending.values().next().value!;
+            const group = [first];
+            pending.delete(first);
+            const cells = new Set(first.cells);
+            for (const line of group) {
+                for (const next of pending) {
+                    if (!next.cells.some(at => line.cells.includes(at))) continue;
+                    next.cells.forEach(at => cells.add(at));
+                    group.push(next);
+                    pending.delete(next);
+                }
+            }
+            const five = group.find(line => line.cells.length >= 5);
+            const four = group.find(line => line.cells.length === 4);
+            const pattern = five?.cells ?? (group.length > 1 ? [...cells] : four?.cells);
+            if (!pattern) continue;
+            const eligible = pattern.filter(at => !grid[at].special).sort((a, b) => a - b);
+            const at = [move?.b, move?.a, ...eligible].find(index => index !== undefined && eligible.includes(index));
+            if (at !== undefined) creations.push({ at, kind: five ? 'rainbow' : group.length > 1 ? 'burst' : four!.axis });
+        }
+        return creations;
+    }
+
+    private infect(grid: Grid, removed: Set<number>, reserved: ReadonlySet<number>): Infection[] {
         const targets = new Map<number, Map<Sand, number[]>>();
         for (const from of removed) {
             const source = grid[from].color;
             for (const at of this.neighbors(from)) {
-                if (removed.has(at) || at === reserved) continue;
+                if (removed.has(at) || reserved.has(at)) continue;
                 const color = mix(source, grid[at].color);
                 if (color === undefined || color === grid[at].color) continue;
                 if (!targets.has(at)) targets.set(at, new Map());
@@ -165,8 +196,7 @@ export class Board {
     afterInfection(grid: Grid, result: Resolution): Tile[] {
         const next = grid.slice();
         for (const { at, color } of result.infections) next[at] = { ...next[at], color };
-        if (result.creation) {
-            const { at, kind } = result.creation;
+        for (const { at, kind } of result.creations) {
             next[at] = { ...next[at], special: kind };
         }
         return next;
@@ -214,43 +244,59 @@ export class Board {
         for (let attempt = 0; attempt < 300; attempt++) {
             const grid: Tile[] = [];
             for (let at = 0; at < this.count; at++) {
-                const exclude: Sand[] = [];
-                if (at % columns >= 2 && grid[at - 1].color === grid[at - 2].color) exclude.push(grid[at - 1].color);
-                if (at >= 2 * columns && grid[at - columns].color === grid[at - 2 * columns].color) exclude.push(grid[at - columns].color);
-                grid.push(this.tile(random, exclude));
+                grid.push(this.tile(random, this.excluded(grid, at)));
             }
             if (this.legal(grid).length) return grid;
         }
         const available = this.config.weights.flatMap((weight, color) => weight > 0 ? [color] : []);
-        const grid: Tile[] = Array.from({ length: this.count }, (_, at) =>
-            ({ color: available[(at % columns + Math.floor(at / columns)) % 3] }));
-        [0, 1, 2, columns, columns + 1, columns + 2, 2 * columns, 2 * columns + 1, 2 * columns + 2].forEach((at, i) => {
-            grid[at] = { color: available[[0, 1, 0, 1, 0, 2, 2, 1, 0][i]] };
-        });
-        // Preserve the guaranteed move without introducing matches at the patch seam.
-        if (this.lines(grid).length) {
-            for (let at = 0; at < this.count; at++) {
-                if (at % columns < 3 && at < 3 * columns) continue;
-                const excluded: Sand[] = [];
-                if (at % columns >= 2 && grid[at - 1].color === grid[at - 2].color) excluded.push(grid[at - 1].color);
-                if (at >= 2 * columns && grid[at - columns].color === grid[at - 2 * columns].color) excluded.push(grid[at - columns].color);
-                grid[at] = this.tile(random, excluded);
-            }
+        const pattern = [0, 1, 0, 1, 0, 2, 2, 1, 0];
+        const grid: Tile[] = [];
+        for (let at = 0; at < this.count; at++) {
+            const x = at % columns, y = Math.floor(at / columns);
+            grid.push(x < 3 && y < 3 ? { color: available[pattern[y * 3 + x]] } : this.tile(random, this.excluded(grid, at)));
         }
         return grid;
     }
 
     shuffle(grid: Grid, random: Random): Tile[] {
         const next = grid.slice();
-        for (let attempt = 0; attempt < 180; attempt++) {
-            for (let i = next.length - 1; i > 0; i--) {
+        const permute = (tiles: Tile[]) => {
+            for (let i = tiles.length - 1; i > 0; i--) {
                 const j = random.int(i + 1);
-                [next[i], next[j]] = [next[j], next[i]];
+                [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
             }
+        };
+        for (let attempt = 0; attempt < 40; attempt++) {
+            permute(next);
             if (!this.lines(next).length && this.legal(next).length) return next;
         }
+        for (let attempt = 0; attempt < 120; attempt++) {
+            permute(next);
+            const bins: Tile[][] = Array.from({ length: 6 }, () => []);
+            for (const tile of next) bins[tile.color].push(tile);
+            const stable: Tile[] = [];
+            for (let at = 0; at < this.count; at++) {
+                const blocked = this.excluded(stable, at);
+                const available = bins.filter((bin, color) => bin.length > 0 && !blocked.includes(color));
+                const weight = available.reduce((sum, bin) => sum + bin.length ** 2, 0);
+                if (weight === 0) break;
+                let n = random.int(weight);
+                const bin = available.find(bin => (n -= bin.length ** 2) < 0)!;
+                stable.push(bin.pop()!);
+            }
+            if (stable.length === this.count && this.legal(stable).length) return stable;
+        }
+        // Recover from a degenerate inventory without leaving the board locked.
         const fresh = this.generate(random);
         grid.filter(tile => tile.special).forEach((tile, index) => { fresh[index] = { ...fresh[index], special: tile.special }; });
         return fresh;
+    }
+
+    private excluded(grid: Grid, at: number): Sand[] {
+        const { columns } = this.config;
+        const colors: Sand[] = [];
+        if (at % columns >= 2 && grid[at - 1].color === grid[at - 2].color) colors.push(grid[at - 1].color);
+        if (at >= 2 * columns && grid[at - columns].color === grid[at - 2 * columns].color) colors.push(grid[at - columns].color);
+        return colors;
     }
 }

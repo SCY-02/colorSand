@@ -59,7 +59,7 @@ export class Game {
     }
 
     preview(move: Move): Resolution | undefined {
-        if (move.a < 0 || move.a >= this.grid.length || !this.board.neighbors(move.a).includes(move.b)) return;
+        if (!this.board.neighbors(move.a).includes(move.b)) return;
         return this.board.resolve(this.board.swapped(this.grid, move), move);
     }
 
@@ -126,16 +126,22 @@ export class Game {
         if (this.phase !== Phase.Ready || (spend && !this.available('hint'))) return;
         const { stage, filled, stored } = this.ledger.state;
         const weights = [0, 0, 0, 0, 0, 0];
-        this.level.regions.forEach((region, i) => {
-            const need = region.units - filled[i] - stored[region.color];
-            if (need > 0) weights[region.color] += region.stage === stage ? 7 : 1.7;
-        });
+        const available = stored.slice();
+        for (let current = stage; current < this.ledger.stageCount; current++) {
+            this.level.regions.forEach((region, i) => {
+                if (region.stage !== current) return;
+                const remaining = region.units - filled[i];
+                const reserved = Math.min(remaining, available[region.color]);
+                available[region.color] -= reserved;
+                if (remaining > reserved) weights[region.color] += current === stage ? 7 : 1.7;
+            });
+        }
         let best: Move | undefined;
         let score = -Infinity;
         for (const move of this.board.legal(this.grid)) {
             const result = this.preview(move)!;
             const value = result.units.reduce((sum, n, color) => sum + n * (0.12 + weights[color]), 0) +
-                result.infections.reduce((sum, infection) => sum + weights[infection.color] * 0.34, 0) + (result.creation ? 2 : 0);
+                result.infections.reduce((sum, infection) => sum + weights[infection.color] * 0.34, 0) + result.creations.length * 2;
             if (value > score) {
                 score = value;
                 best = move;

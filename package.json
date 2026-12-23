@@ -6,11 +6,12 @@
     "version": "3.8.8"
   },
   "scripts": {
-    "test": "tsc -p tsconfig.core.json && node --test tests/core.mjs",
+    "test": "tsc -p tsconfig.core.json && tsc -p tsconfig.check.json && node --test tests/*.mjs",
     "check:core": "tsc -p tsconfig.core.json",
-    "check": "tsc -p tsconfig.json"
+    "check": "tsc -p tsconfig.check.json --noEmit"
   },
   "devDependencies": {
+    "@cocos/creator-types": "3.8.8",
     "typescript": "5.9.3"
   }
 }
