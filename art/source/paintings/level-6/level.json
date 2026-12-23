@@ -1,0 +1,48 @@
+{
+  "id": 6,
+  "name": "紫色蝴蝶",
+  "tip": "蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。",
+  "steps": 32,
+  "weights": [
+    5,
+    3,
+    5,
+    0,
+    0,
+    1.2
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 50547,
+  "infection": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "butterfly",
+      "title": "蝴蝶",
+      "color": 5,
+      "units": 9,
+      "stage": 0,
+      "maskId": 1,
+      "area": 57978
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 9,
+      "stage": 0,
+      "maskId": 2,
+      "area": 121092
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

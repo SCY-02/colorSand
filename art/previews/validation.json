@@ -1,0 +1,52 @@
+[
+  {
+    "level": 1,
+    "regions": 1,
+    "covered": 101760
+  },
+  {
+    "level": 10,
+    "regions": 6,
+    "covered": 786432
+  },
+  {
+    "level": 2,
+    "regions": 2,
+    "covered": 786432
+  },
+  {
+    "level": 3,
+    "regions": 2,
+    "covered": 149096
+  },
+  {
+    "level": 4,
+    "regions": 2,
+    "covered": 175197
+  },
+  {
+    "level": 5,
+    "regions": 2,
+    "covered": 404186
+  },
+  {
+    "level": 6,
+    "regions": 2,
+    "covered": 179070
+  },
+  {
+    "level": 7,
+    "regions": 5,
+    "covered": 763965
+  },
+  {
+    "level": 8,
+    "regions": 4,
+    "covered": 763965
+  },
+  {
+    "level": 9,
+    "regions": 5,
+    "covered": 764494
+  }
+]

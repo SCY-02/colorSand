@@ -11,6 +11,25 @@ import timeline from '../.test-output/core/Timeline.js';
 import layout from '../.test-output/core/Layout.js';
 import saves from '../.test-output/core/Save.js';
 
+test('the illustrated cat reveals only the high-resolution pixels belonging to a filled region', () => {
+    const level = levels.LEVELS.find(level => level.regions.some(region => region.id === 'cat'));
+    assert.ok(level);
+    const art = new artwork.Artwork(level.regions);
+    const cat = art.detailed;
+    assert.ok(cat);
+    const sun = level.regions.findIndex(region => region.id === 'sun');
+    art.reset(level.regions.map((_, i) => Number(i === sun)));
+    const rendered = cat.render(art.sand);
+    for (let y = 0; y < cat.height; y++) for (let x = 0; x < cat.width; x++) {
+        const cell = (y >> 1) * artwork.ART_WIDTH + (x >> 1);
+        const at = (y * cat.width + x) * 4;
+        const expected = art.mask[cell] === sun + 1 ? cat.color : cat.outline;
+        for (let c = 0; c < 4; c++) assert.equal(rendered[at + c], expected[at + c]);
+    }
+    art.reset(level.regions.map(() => 1));
+    assert.deepEqual(cat.render(art.sand), cat.color);
+});
+
 const { Sand: C } = palette;
 const { Game, Phase } = game;
 test('yellow match releases only yellow and infects blue from a snapshot', () => {

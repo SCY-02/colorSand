@@ -1,0 +1,66 @@
+{
+  "id": 8,
+  "name": "海边小屋",
+  "tip": "先铺海水，再收集橙砂盖小屋。",
+  "steps": 30,
+  "weights": [
+    4,
+    4,
+    5,
+    0.8,
+    1.6,
+    0.8
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 54025,
+  "infection": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sky",
+      "title": "天空",
+      "color": 2,
+      "units": 9,
+      "stage": 0,
+      "maskId": 1,
+      "area": 381308
+    },
+    {
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 12,
+      "stage": 0,
+      "maskId": 2,
+      "area": 283949
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 6,
+      "stage": 0,
+      "maskId": 3,
+      "area": 21470
+    },
+    {
+      "id": "house",
+      "title": "小屋",
+      "color": 4,
+      "units": 9,
+      "stage": 1,
+      "maskId": 4,
+      "area": 77238
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

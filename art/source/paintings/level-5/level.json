@@ -1,0 +1,47 @@
+{
+  "id": 5,
+  "name": "橙色小鱼",
+  "tip": "先填海水，暂存的橙砂将在小鱼解锁时自动落下。",
+  "steps": 32,
+  "weights": [
+    5,
+    5,
+    4,
+    0,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 48808,
+  "infection": true,
+  "specials": false,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 9,
+      "stage": 0,
+      "maskId": 1,
+      "area": 277265
+    },
+    {
+      "id": "fish",
+      "title": "小鱼",
+      "color": 4,
+      "units": 9,
+      "stage": 1,
+      "maskId": 2,
+      "area": 126921
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

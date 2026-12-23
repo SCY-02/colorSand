@@ -9,7 +9,7 @@ import { createPlatform, Platform } from './platform/Platform';
 import { TileArt } from './ui/BoardView';
 import { GameScreen } from './ui/GameScreen';
 import { PaintingView } from './ui/PaintingView';
-import { button, dot, graphics, GREEN, item, label, rect, tint } from './ui/Ui';
+import { button, card, dot, graphics, GREEN, item, label, rect, tint, surface, wood } from './ui/Ui';
 
 const { ccclass } = _decorator;
 const QUALITY: Record<Quality, string> = { low: '低', medium: '中', high: '高' };
@@ -18,6 +18,7 @@ const QUALITY: Record<Quality, string> = { low: '低', medium: '中', high: '高
 export class Workshop extends Component {
     private page?: Node;
     private desk?: ReturnType<typeof graphics>;
+    private deskArt?: Node;
     private screen?: GameScreen;
     private preview?: PaintingView;
     private platform!: Platform;
@@ -37,6 +38,7 @@ export class Workshop extends Component {
         this.audio = new AudioManager(this.node, this.save.data.preferences);
         this.tiles = new TileArt(() => this.screen?.refreshArt());
         this.desk = graphics(this.node, '浅橡木桌面');
+        this.deskArt = surface(this.desk.node, 'backgrounds/atelier', DESIGN.width, DESIGN.height);
         this.started = true;
         this.cleanup = this.platform.lifecycle(
             () => { this.audio.suspend(true); this.screen?.setBackground(true); },
@@ -82,6 +84,7 @@ export class Workshop extends Component {
         this.page?.setScale(geometry.scale, geometry.scale, 1);
         this.page?.setPosition(geometry.x, geometry.y);
         if (!this.desk) return;
+        this.deskArt?.getComponent(UITransform)?.setContentSize(width, height);
         this.desk.clear();
         rect(this.desk, -width / 2, -height / 2, width, height, '#F5EFE3');
         for (let i = 1; i < 61; i++) {
@@ -97,18 +100,17 @@ export class Workshop extends Component {
 
     private menu(): void {
         const page = this.newPage('首页');
-        const heading = graphics(page, '题签', 0, 552);
-        rect(heading, -69, 121, 138, 37, '#E8D1B0', 18);
-        HEX.forEach((pigment, i) => dot(heading, (i - 2.5) * 18, 139, 5.4, pigment));
-        label(page, '彩砂物语', 0, 555, 76, 680);
-        label(page, '把一粒粒彩砂，铺成一幅画', 0, 468, 27, 635);
-        this.preview = new PaintingView(page, LEVELS[9].regions, 0, 167, 594, 396);
-        this.preview.complete();
+        const heading = graphics(page, '题签', 0, 565);
+        HEX.forEach((pigment, i) => dot(heading, (i - 2.5) * 24, 97, 6.5, pigment));
+        label(page, '彩砂物语', 0, 554, 94, 680).color = tint(GREEN);
+        const frame = graphics(page, '工坊封面', 0, 168);
+        wood(frame, 672, 514);
+        surface(frame.node, 'paintings/atelier-cover', 618, 464);
+        this.control(page, '设置', 260, -530, 148, () => this.settings(page, () => undefined));
         const start = this.save.data.unlocked === 0 ? '开始游戏' : '继续第 ' + (this.save.data.unlocked + 1) + ' 关';
-        this.control(page, start, 0, -189, 490, () => this.play(this.save.data.unlocked), true);
-        this.control(page, '关卡选择', -128, -301, 235, () => this.catalog(false));
-        this.control(page, '我的画册', 128, -301, 235, () => this.catalog(true));
-        this.control(page, '设置', 0, -409, 490, () => this.settings(page, () => undefined));
+        this.control(page, start, 0, -199, 582, () => this.play(this.save.data.unlocked), true);
+        this.control(page, '关卡选择', -153, -311, 276, () => this.catalog(false));
+        this.control(page, '我的画册', 153, -311, 276, () => this.catalog(true));
     }
 
     private play(index: number): void {
@@ -139,14 +141,11 @@ export class Workshop extends Component {
             const available = gallery ? this.save.data.gallery.includes(i) : i <= this.save.data.unlocked;
             const x = i % 2 ? 176 : -176, y = 510 - Math.floor(i / 2) * 199;
             const tile = graphics(page, level.name, x, y, 321, 162);
-            rect(tile, -161, -82, 322, 162, '#AE8D6D66', 21);
-            rect(tile, -160, -77, 320, 160, available ? '#FFF8E8' : '#E8DCC9', 21);
-            const stamp = label(tile.node, String(i + 1).padStart(2, '0'), 0, 44, 22, 132);
-            stamp.color = tint(available ? GREEN : '#816D58');
-            label(tile.node, available ? level.name : '未解锁', 0, 5, 29, 304);
-            level.regions.slice(0, 6).forEach((region, r, list) => {
-                dot(tile, (r - (list.length - 1) / 2) * 23, -42, 6.5, available ? HEX[region.color] : '#C6B7A5');
-            });
+            card(tile, 320, 164, !available);
+            if (available) surface(tile.node, 'paintings/study-' + level.id, 125, 94).setPosition(-79, 0);
+            const stamp = label(tile.node, '第 ' + (i + 1) + ' 关', available ? 65 : 0, 32, 21, 132);
+            stamp.color = tint(available ? GREEN : '#E3DAB7');
+            label(tile.node, available ? level.name : '未解锁', available ? 65 : 0, -12, 27, 163).color = tint(available ? '#342B20' : '#FFF5DF');
             if (available) tile.node.on(Node.EventType.TOUCH_END, () => {
                 this.audio.unlock();
                 this.audio.play('click');
@@ -170,8 +169,7 @@ export class Workshop extends Component {
         root.addComponent(BlockInputEvents);
         const panel = graphics(root, '设置面板');
         rect(panel, -580, -1100, 1160, 2200, '#3D2A237E');
-        rect(panel, -305, -329, 610, 665, '#B38860', 31);
-        rect(panel, -303, -317, 606, 653, '#FFF7E7', 31);
+        card(graphics(root, '设置卡片', 0, 7), 610, 665);
         label(root, '设置', 0, 273, 50, 520);
         const sound = this.control(root, '', -138, 140, 247, () => {
             this.set({ sound: !this.save.data.preferences.sound });

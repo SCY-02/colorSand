@@ -4,8 +4,11 @@ import { Quality } from '../core/Save';
 import { graphics, tint } from './Ui';
 
 const CAP: Record<Quality, number> = { low: 360, medium: 1100, high: 3000 };
-const DENSITY: Record<Quality, number> = { low: 7, medium: 13, high: 23 };
+const DENSITY: Record<Quality, number> = { low: 10, medium: 22, high: 36 };
 const STRIDE = 10;
+const SETTLE = .19;
+const fallTime = (distance: number) => .12 + Math.sqrt(Math.max(24, distance) / 1750);
+export const jarArrival = fallTime(370);
 const shades = HEX.map(hex => {
     const c = tint(hex);
     return [c, new Color(Math.min(255, c.r + 32), Math.min(255, c.g + 32), Math.min(255, c.b + 32), 235)];
@@ -22,24 +25,28 @@ export class Particles {
 
     clear(): void { this.count = 0; this.surface.clear(); }
 
-    pour(x: number, y: number, c: Sand, target: () => readonly [number, number], delay = 0, streams = 1): void {
+    pour(x: number, y: number, c: Sand, target: () => readonly [number, number], delay = 0, streams = 1): number {
         const limit = CAP[this.quality];
         const density = DENSITY[this.quality] * Math.min(7, streams);
+        let arrival = 0;
         for (let i = 0; i < density && this.count < limit; i++) {
             const p = this.count++ * STRIDE;
             const g = this.buffer;
             const [tx, ty] = target();
-            g[p] = x + (Math.random() - .5) * 43;
-            g[p + 1] = y + (Math.random() - .5) * 35;
+            g[p] = x + (Math.random() - .5) * 48;
+            g[p + 1] = y + (Math.random() - .5) * 30;
             g[p + 2] = tx;
             g[p + 3] = ty;
-            g[p + 4] = -delay - Math.random() * (streams > 1 ? .29 : .15);
+            const stagger = i / density * (streams > 1 ? .23 : .17) + Math.random() * .025;
+            g[p + 4] = -delay - stagger;
             g[p + 5] = c;
-            g[p + 6] = 1.1 + Math.random() * 2.13;
-            g[p + 7] = .24 + Math.sqrt(Math.abs(ty - y)) * .012 + Math.random() * .12;
-            g[p + 8] = (Math.random() - .5) * 28;
+            g[p + 6] = 1.3 + Math.random() * 2.6;
+            g[p + 7] = fallTime(y - ty);
+            g[p + 8] = (Math.random() - .5) * 39;
             g[p + 9] = i % 4 === 0 ? 1 : 0;
+            if (i === 0) arrival = delay + stagger + g[p + 7];
         }
+        return arrival;
     }
 
     step(dt: number): void {
@@ -52,7 +59,7 @@ export class Particles {
         for (let i = this.count - 1; i >= 0; i--) {
             const p = i * STRIDE;
             g[p + 4] += dt;
-            if (g[p + 4] >= g[p + 7] + .13) {
+            if (g[p + 4] >= g[p + 7] + SETTLE) {
                 const last = --this.count * STRIDE;
                 g.copyWithin(p, last, last + STRIDE);
             }
@@ -64,11 +71,14 @@ export class Particles {
                 const p = i * STRIDE;
                 if (g[p + 5] !== c || g[p + 9] !== v || g[p + 4] < 0) continue;
                 const t = Math.min(1, g[p + 4] / g[p + 7]);
-                const bounce = Math.max(0, (g[p + 4] - g[p + 7]) / .13);
-                const x = g[p] + (g[p + 2] - g[p]) * t * t + g[p + 8] * (Math.sin(3.14 * t) + bounce);
-                const y = g[p+1] + (g[p+3] - g[p+1]) * t * t + 16 * Math.sin(Math.PI * t) + 7 * Math.sin(bounce * Math.PI);
-                const size = g[p + 6] * (1 - bounce * .82);
-                this.surface.rect(x, y, size, size);
+                const bounce = Math.max(0, (g[p + 4] - g[p + 7]) / SETTLE);
+                const steer = t * t * (3 - 2 * t);
+                const x = g[p] + (g[p + 2] - g[p]) * steer + g[p + 8] * (Math.sin(Math.PI * t) + bounce * .62);
+                const y = g[p + 1] + (g[p + 3] - g[p + 1]) * t * t +
+                    10 * Math.sin(Math.PI * t) + (13 + Math.abs(g[p + 8]) * .4) * 4 * bounce * (1 - bounce);
+                const size = g[p + 6] * (1 - bounce * .78);
+                const streak = bounce ? 1 : 1 + t * t * (v ? 2.6 : 1.2);
+                this.surface.rect(x - size / 2, y, size, size * streak);
                 if (++paths % 180 === 0) this.surface.fill();
             }
             if (paths % 180) this.surface.fill();

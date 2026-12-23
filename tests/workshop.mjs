@@ -76,7 +76,7 @@ test('local audio and tile textures have valid file headers and Cocos resource m
         assert.equal(meta.subMetas['6c48a'].name,'texture');
         assert.equal(meta.subMetas['6c48a'].userData.imageUuidOrDatabaseUri,meta.uuid);
     }
-    for (const name of ['click','select','swap','invalid','crumble','sand','infection','chain','release','region','win','music']) {
+    for (const name of ['click','select','swap','invalid','crumble','sand','infection','chain','release','land','region','win','music']) {
         const path = 'assets/resources/audio/' + name + '.wav';
         const wave = readFileSync(path);
         assert.equal(wave.toString('ascii',0,4),'RIFF');

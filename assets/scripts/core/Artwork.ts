@@ -1,6 +1,7 @@
 import { Region, Shape } from './Levels';
 import { HEX } from './Palette';
 import { Random } from './Random';
+import { CatCanvas } from './CatCanvas';
 
 export const ART_WIDTH = 240;
 export const ART_HEIGHT = 160;
@@ -86,6 +87,7 @@ const CREAM = [251, 235, 203];
 const INK = [109, 72, 54];
 
 export class Artwork {
+    readonly detailed?: CatCanvas;
     readonly mask = new Uint8Array(W * H);
     readonly sand = new Uint8Array(W * H);
     readonly pixels = new Uint8Array(W * H * 4);
@@ -102,6 +104,7 @@ export class Artwork {
     private readonly limit: number[];
 
     constructor(readonly regions: readonly Region[]) {
+        this.detailed = CatCanvas.forRegions(regions, W, H);
         this.order = regions.map(() => []);
         this.entries = regions.map(() => []);
         this.active = regions.map(() => new Uint32Array(MAX_ACTIVE_PER_REGION));
@@ -114,7 +117,8 @@ export class Artwork {
         const cat = regions.some(region => region.id === 'cat');
         const field = regions.some(region => region.id === 'ground');
         const hasClouds = regions.some(region => region.id === 'clouds');
-        for (const i of ordered) {
+        if (this.detailed) this.mask.set(this.detailed.mask);
+        else for (const i of ordered) {
             const id = regions[i].id;
             for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
                 if (shape(id, x, y, regions.length === 1, cat, field, hasClouds)) this.mask[y * W + x] = i + 1;
@@ -128,6 +132,12 @@ export class Artwork {
             if (region >= 0) {
                 this.order[region].push(i);
                 if (y === 0 || this.mask[i - W] !== region + 1) this.entries[region].push(i);
+            }
+            if (this.detailed) {
+                const at = (y * 2 * this.detailed.width + x * 2) * 4;
+                this.base.set(this.detailed.outline.subarray(at, at + 4), i * 4);
+                this.tinted.set(this.detailed.color.subarray(at, at + 4), i * 4);
+                continue;
             }
             const edge = region >= 0 && ((x > 0 && this.mask[i - 1] !== region + 1) ||
                 (x < W - 1 && this.mask[i + 1] !== region + 1) || (y > 0 && this.mask[i - W] !== region + 1) ||

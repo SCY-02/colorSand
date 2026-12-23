@@ -5,3 +5,4 @@
 /build/
 /node_modules/
 /.test-output/
+/art/source/paintings/level-*.json

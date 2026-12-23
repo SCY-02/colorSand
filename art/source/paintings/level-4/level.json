@@ -1,0 +1,46 @@
+{
+  "id": 4,
+  "name": "绿色小树",
+  "tip": "黄砂与蓝砂接触可调成绿砂，连成三格后再收集。",
+  "steps": 30,
+  "weights": [
+    3,
+    5,
+    5,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 47069,
+  "infection": true,
+  "specials": false,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "tree",
+      "title": "树冠",
+      "color": 3,
+      "units": 6,
+      "stage": 0,
+      "maskId": 1,
+      "area": 153727
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 6,
+      "stage": 0,
+      "maskId": 2,
+      "area": 21470
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

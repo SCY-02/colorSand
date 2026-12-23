@@ -13,7 +13,7 @@ export class TileArt {
     private destroyed = false;
 
     constructor(changed: () => void) {
-        FILE.forEach((name, color) => resources.load('textures/tile-' + name + '/texture', Texture2D, (err, texture) => {
+        FILE.forEach((name, color) => resources.load('art/blocks/sand-' + name + '/texture', Texture2D, (err, texture) => {
             if (err || this.destroyed) return;
             const frame = new SpriteFrame();
             frame.texture = texture;
@@ -50,12 +50,12 @@ export class BoardView {
     constructor(parent: Node, readonly columns: number, readonly rows: number, private readonly art: TileArt) {
         const w = GAME_LAYOUT.width;
         this.root = item(parent, '三消棋盘', 0, GAME_LAYOUT.boardY, w, w);
-        this.side = (w - 43) / Math.max(columns, rows);
+        this.side = (w - 59) / Math.max(columns, rows);
         const g = graphics(this.root, '橡木托盘');
         wood(g, w, w, true);
         for (let at = 0; at < rows * columns; at++) {
             const [x, y] = this.position(at);
-            rect(g, x - this.side / 2 + 2, y - this.side / 2 + 2, this.side - 4, this.side - 4, '#715038', 12);
+            rect(g, x - this.side / 2 + 2, y - this.side / 2 + 2, this.side - 4, this.side - 4, '#533B2A', 15);
         }
         this.pieces = Array.from({ length: columns * rows }, (_, at) => {
             const node = item(this.root, '砂块 ' + at, 0, 0, this.side, this.side);

@@ -1,0 +1,36 @@
+{
+  "id": 1,
+  "name": "小太阳",
+  "tip": "滑动砂块，或依次点击相邻两格。三个同色连成一线即可消除。",
+  "steps": 18,
+  "weights": [
+    3,
+    5,
+    3
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 41852,
+  "infection": false,
+  "specials": false,
+  "tools": {
+    "undo": 3,
+    "hint": 12,
+    "paint": 0,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 9,
+      "stage": 0,
+      "maskId": 1,
+      "area": 101760
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

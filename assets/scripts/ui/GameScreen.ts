@@ -12,8 +12,8 @@ import { Cue, Timeline, turnCues } from '../core/Timeline';
 import { BoardView, TileArt } from './BoardView';
 import { JarView } from './JarView';
 import { PaintingView } from './PaintingView';
-import { Particles } from './Particles';
-import { button, Control, dot, graphics, GREEN, item, label, rect, tint } from './Ui';
+import { jarArrival, Particles } from './Particles';
+import { button, card, Control, dot, graphics, GREEN, item, label, PAPER, rect, tint } from './Ui';
 
 const TOOL_NAMES: ReadonlyArray<[keyof Tools, string]> = [
     ['undo', '撤销'], ['hint', '提示'], ['paint', '调色瓶'], ['shuffle', '洗牌'],
@@ -35,6 +35,7 @@ export interface GameActions {
 }
 
 interface DepositCue { delay: number; region: number; count: number }
+interface SandSoundCue { delay: number; sound: 'land' | 'release' }
 interface Drag { id: number; at: number; x: number; y: number }
 
 export class GameScreen {
@@ -68,6 +69,7 @@ export class GameScreen {
     private lastPulse = 0;
     private displayed: LedgerState;
     private readonly pending: DepositCue[] = [];
+    private readonly sandSounds: SandSoundCue[] = [];
     private readonly visualFilled: number[];
     private reveal = -1;
     private revealButton?: Control;
@@ -81,26 +83,28 @@ export class GameScreen {
         this.displayed = this.game.ledger.snapshot();
         this.visualFilled = level.regions.map(() => 0);
         const heading = graphics(page, '工坊信息栏', 0, 700, 690, 123);
-        rect(heading, -344, -56, 688, 119, '#D9B99570', 27);
-        rect(heading, -345, -52, 690, 120, '#FFF9EB', 27);
-        label(page, '第 ' + level.id + ' 关 · ' + level.name, -82, 733, 32, 405);
-        this.info = label(page, '', -82, 686, 25, 405);
-        this.progress = label(page, '', 133, 719, 34, 110);
-        this.progress.color = tint(GREEN);
-        this.progressBar = graphics(page, '完成进度', 133, 684);
+        card(heading, 690, 126, true);
+        label(page, '第 ' + level.id + ' 关 · ' + level.name, -142, 726, 35, 360).color = tint(PAPER);
+        this.info = label(page, '', -142, 680, 26, 360);
+        this.info.color = tint('#DCE8CE');
+        this.progress = label(page, '', 114, 718, 38, 116);
+        this.progress.color = tint(PAPER);
+        this.progressBar = graphics(page, '完成进度', 114, 681);
         this.control(page, '设置', 264, 711, 118, () => this.pause(), false, 66);
         this.board = new BoardView(page, level.columns, level.rows, art);
         this.jarGroup = item(page, '暂存罐组', 0, 0);
+        const rack = graphics(this.jarGroup, '储砂木托', 0, L.jarY - 48);
+        card(rack, 672, 37);
         this.jars = COLORS.map(c => new JarView(this.jarGroup, c));
         this.painting = new PaintingView(page, level.regions, 0, L.paintingY, L.paintingWidth, L.paintingHeight);
         this.goals = label(page, '', 0, -619, 22, 675, 29);
         this.goals.color = tint(GREEN);
         this.notes = label(page, level.tip, 0, -661, 21, 675, 53);
         this.particles = new Particles(page);
-        const tools = graphics(page, '工具托盘', 0, -735);
-        rect(tools, -349, -53, 698, 101, '#DEC6A7A8', 26);
-        this.controls = TOOL_NAMES.map(([, name], i) => this.control(page, name, (i - 1.5) * 170, -733, 151,
-            () => this.tool(TOOL_NAMES[i][0]), i === 1, 74));
+        const tools = graphics(page, '工具托盘', 0, -744);
+        card(tools, 698, 103, true);
+        this.controls = TOOL_NAMES.map(([key, name], i) => this.control(page, name, (i - 1.5) * 165, -742, 151,
+            () => this.tool(key), true, 82, key));
         this.connectInput();
         this.renderLedger(this.displayed);
         if (level.id === 1) {
@@ -117,17 +121,27 @@ export class GameScreen {
         dt = Math.min(.1, Math.max(dt, 0));
         this.time += dt;
         this.timeline?.tick(dt);
+        for (let i = this.sandSounds.length - 1; i >= 0; i--) {
+            const cue = this.sandSounds[i];
+            cue.delay -= dt;
+            if (cue.delay > 0) continue;
+            this.audio.play(cue.sound);
+            this.sandSounds.splice(i, 1);
+        }
         let deposit = false;
+        let completedRegion = false;
         for (let i = this.pending.length - 1; i >= 0; i--) {
             const entry = this.pending[i];
             entry.delay -= dt;
             if (entry.delay <= 0) {
                 this.visualFilled[entry.region] += entry.count;
+                completedRegion ||= this.visualFilled[entry.region] === this.game.level.regions[entry.region].units;
                 this.pending.splice(i, 1);
                 deposit = true;
             }
         }
         if (deposit) this.painting.target(this.visualFilled);
+        if (completedRegion && this.reveal < 0) this.audio.play('region');
         this.painting.step(dt);
         this.particles.quality = this.actions.quality();
         this.particles.step(dt);
@@ -162,6 +176,7 @@ export class GameScreen {
         this.destroyed = true;
         this.timeline?.cancel();
         this.pending.length = 0;
+        this.sandSounds.length = 0;
         this.particles.clear();
         this.painting.destroy();
     }
@@ -273,16 +288,11 @@ export class GameScreen {
         if (cue.kind === 'sand' && cue.round) {
             this.emit(cue.round);
             this.audio.play('sand');
-            if (cue.round.deposits.some(d => d.release)) this.audio.play('release');
-            for (const d of cue.round.deposits) this.pending.push({ delay: d.release ? .93 : .47, region: d.region, count: d.count });
             if (this.actions.debug()) console.info('[彩砂物语] 消除结算', { round: (cue.wave ?? 0) + 1,
                 removed: cue.round.resolution.removed, produced: cue.round.resolution.units, ledger: cue.round.ledger });
         }
         if (cue.kind === 'settle' && cue.round) {
             const after = cue.round.ledger;
-            if (after.filled.some((n, i) => n === this.game.level.regions[i].units && n > this.displayed.filled[i])) {
-                this.audio.play('region');
-            }
             if (after.stage > this.displayed.stage && after.stage < this.game.ledger.stageCount) {
                 this.notes.string = '新区域解锁，暂存的彩砂自动落下';
             }
@@ -292,15 +302,25 @@ export class GameScreen {
 
     private emit(round: Round): void {
         const direct = round.deposits.filter(d => !d.release).map(d => ({ ...d }));
+        let firstArrival = Infinity;
         for (const at of round.resolution.removed) {
             const color = round.before[at].color;
             const [x, y] = this.board.position(at);
             const deposit = direct.find(d => d.color === color && d.count > 0);
             if (deposit) deposit.count--;
-            this.particles.pour(x, y + L.boardY, color, this.destination(color, deposit?.region));
+            const arrival = this.particles.pour(x, y + L.boardY, color, this.destination(color, deposit?.region));
+            firstArrival = Math.min(firstArrival, arrival || .55);
+            if (deposit) this.pending.push({ delay: arrival || .55, region: deposit.region, count: 1 });
         }
+        if (Number.isFinite(firstArrival)) this.sandSounds.push({ delay: firstArrival, sound: 'land' });
+        let releaseArrival = Infinity;
         for (const d of round.deposits) if (d.release) {
-            this.particles.pour(palettePos(d.color), L.jarY - 10, d.color, this.destination(d.color, d.region), .55, d.count);
+            const arrival = this.particles.pour(palettePos(d.color), L.jarY - 10, d.color, this.destination(d.color, d.region), jarArrival, d.count);
+            this.pending.push({ delay: arrival || .95, region: d.region, count: d.count });
+            releaseArrival = Math.min(releaseArrival, arrival || .95);
+        }
+        if (Number.isFinite(releaseArrival)) {
+            this.sandSounds.push({ delay: jarArrival, sound: 'release' }, { delay: releaseArrival, sound: 'land' });
         }
     }
 
@@ -320,6 +340,7 @@ export class GameScreen {
             if (!model.undo()) return;
             this.dismissModal();
             this.pending.length = 0;
+            this.sandSounds.length = 0;
             this.particles.clear();
             model.ledger.state.filled.forEach((n, i) => { this.visualFilled[i] = n; });
             this.painting.sync(model.ledger.state.filled);
@@ -420,7 +441,6 @@ export class GameScreen {
     private win(): void {
         this.actions.won();
         this.actions.vibrate();
-        this.audio.play('win');
         this.reveal = 0;
         this.controls.forEach(control => { control.node.active = false; });
         this.sweep = graphics(this.painting.node, '扫去浮砂');
@@ -428,7 +448,10 @@ export class GameScreen {
     }
 
     private animateReveal(dt: number): void {
+        if (this.pending.length) return;
+        const previous = this.reveal;
         this.reveal += dt;
+        if (previous < .25 && this.reveal >= .25) this.audio.play('win');
         if (this.reveal < .52) return;
         const t = Math.min(1, (this.reveal - .52) / .71);
         const eased = 1 - (1 - t) ** 3;
@@ -452,8 +475,10 @@ export class GameScreen {
 
     private showWin(): void {
         if (this.reveal < 0) return;
+        if (this.reveal < .25) this.audio.play('win');
         this.reveal = -1;
         this.pending.length = 0;
+        this.sandSounds.length = 0;
         this.revealButton?.node.destroy();
         this.sweep?.node.destroy();
         this.particles.clear();
@@ -476,8 +501,7 @@ export class GameScreen {
         group.addComponent(BlockInputEvents);
         const g = graphics(group, '弹窗');
         rect(g, -550, -1050, 1100, 2100, '#3C291F89');
-        rect(g, -279, -249, 558, 516, '#A77C58', 31);
-        rect(g, -277, -235, 554, 504, '#FFF4DB', 31);
+        card(graphics(group, '对话卡片', 0, 9), 558, 516);
         label(group, title, 0, 185, 45, 500);
         label(group, body, 0, 115, 27, 500);
         return group;
@@ -497,8 +521,8 @@ export class GameScreen {
         this.info.string = '剩余 ' + this.game.steps + ' 步';
         this.progress.string = percent + '%';
         this.progressBar.clear();
-        rect(this.progressBar, -49, -4, 98, 8, '#E4D0B4', 4);
-        if (percent > 0) rect(this.progressBar, -49, -4, .98 * percent, 8, GREEN, 4);
+        rect(this.progressBar, -49, -4, 98, 8, '#233D32', 4);
+        if (percent > 0) rect(this.progressBar, -49, -4, .98 * percent, 8, '#E7BA70', 4);
         this.goals.string = percent === 100 ? '所有区域已填满' : this.game.level.regions
             .flatMap((region, i) => region.stage === state.stage && state.filled[i] < region.units
                 ? [region.title + ' · ' + NAMES[region.color] + '砂还差 ' + (region.units - state.filled[i])] : []).join('　');
@@ -528,8 +552,8 @@ export class GameScreen {
         this.palette = undefined;
     }
 
-    private control(parent: Node, text: string, x: number, y: number, w: number, action: () => void, primary = false, h = 76): Control {
-        return button(parent, text, x, y, w, () => { this.audio.unlock(); this.audio.play('click'); action(); }, primary, h);
+    private control(parent: Node, text: string, x: number, y: number, w: number, action: () => void, primary = false, h = 76, icon?: string): Control {
+        return button(parent, text, x, y, w, () => { this.audio.unlock(); this.audio.play('click'); action(); }, primary, h, icon);
     }
 
     private buildDebug(): void {

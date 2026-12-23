@@ -1,0 +1,45 @@
+{
+  "id": 2,
+  "name": "蓝天与云朵",
+  "tip": "消除蓝砂填天空，消除黄砂点亮云朵。",
+  "steps": 23,
+  "weights": [
+    3,
+    4,
+    5
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 43591,
+  "infection": false,
+  "specials": false,
+  "tools": {
+    "undo": 3,
+    "hint": 12,
+    "paint": 0,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sky",
+      "title": "天空",
+      "color": 2,
+      "units": 12,
+      "stage": 0,
+      "maskId": 1,
+      "area": 706867
+    },
+    {
+      "id": "clouds",
+      "title": "云朵",
+      "color": 1,
+      "units": 6,
+      "stage": 0,
+      "maskId": 2,
+      "area": 79565
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

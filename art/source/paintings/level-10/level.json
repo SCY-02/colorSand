@@ -1,0 +1,84 @@
+{
+  "id": 10,
+  "name": "春日小猫",
+  "tip": "天空与太阳、草地与花朵、小猫与蝴蝶，依次解锁。",
+  "steps": 36,
+  "weights": [
+    4,
+    4,
+    4,
+    1.6,
+    1.6,
+    1.5
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 57503,
+  "infection": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sky",
+      "title": "天空",
+      "color": 2,
+      "units": 18,
+      "stage": 0,
+      "maskId": 1,
+      "area": 234642
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 9,
+      "stage": 0,
+      "maskId": 2,
+      "area": 16655
+    },
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 15,
+      "stage": 1,
+      "maskId": 3,
+      "area": 261853
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 9,
+      "stage": 1,
+      "maskId": 4,
+      "area": 39444
+    },
+    {
+      "id": "cat",
+      "title": "小猫",
+      "color": 4,
+      "units": 12,
+      "stage": 2,
+      "maskId": 5,
+      "area": 228391
+    },
+    {
+      "id": "butterfly",
+      "title": "蝴蝶",
+      "color": 5,
+      "units": 6,
+      "stage": 2,
+      "maskId": 6,
+      "area": 5447
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

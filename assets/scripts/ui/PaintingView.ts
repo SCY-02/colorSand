@@ -16,9 +16,11 @@ export class PaintingView {
         this.node = item(parent, '沙画作品', x, y);
         wood(graphics(this.node, '浅木画框'), w + 36, h + 38);
         this.artwork = new Artwork(regions);
-        this.texture.reset({ width: ART_WIDTH, height: ART_HEIGHT });
+        const width = this.artwork.detailed?.width ?? ART_WIDTH;
+        const height = this.artwork.detailed?.height ?? ART_HEIGHT;
+        this.texture.reset({ width, height });
         this.frame.texture = this.texture;
-        this.frame.rect = new Rect(0, 0, ART_WIDTH, ART_HEIGHT);
+        this.frame.rect = new Rect(0, 0, width, height);
         const sprite = item(this.node, '画布动态纹理', 0, 0, w, h).addComponent(Sprite);
         sprite.sizeMode = Sprite.SizeMode.CUSTOM;
         sprite.spriteFrame = this.frame;
@@ -61,6 +63,8 @@ export class PaintingView {
 
     private upload(): void {
         const art = this.artwork;
-        this.texture.uploadData(this.mask ? art.tinted : art.pixels);
+        const detailed = art.detailed;
+        this.texture.uploadData(detailed ? (this.mask ? detailed.color : detailed.render(art.sand)) :
+            (this.mask ? art.tinted : art.pixels));
     }
 }

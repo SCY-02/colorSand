@@ -1,0 +1,45 @@
+{
+  "id": 3,
+  "name": "一朵小花",
+  "tip": "按住滑动可预览侵染。只有消除的砂块会落砂。",
+  "steps": 25,
+  "weights": [
+    5,
+    4,
+    4
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 45330,
+  "infection": true,
+  "specials": false,
+  "tools": {
+    "undo": 3,
+    "hint": 12,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 12,
+      "stage": 0,
+      "maskId": 1,
+      "area": 127626
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 6,
+      "stage": 0,
+      "maskId": 2,
+      "area": 21470
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}
