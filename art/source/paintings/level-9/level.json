@@ -1,15 +1,15 @@
 {
   "id": 9,
-  "name": "森林小鹿",
-  "tip": "可以用调色瓶补齐一条三连。小鹿最后上色。",
-  "steps": 31,
+  "name": "雪湖木屋",
+  "tip": "先铺满湖面和天空，再为木屋点灯。",
+  "steps": 30,
   "weights": [
     4,
     4,
-    4,
-    1.8,
-    1.7,
-    1
+    5,
+    0.8,
+    1.6,
+    0.8
   ],
   "columns": 7,
   "rows": 7,
@@ -30,43 +30,34 @@
       "units": 9,
       "stage": 0,
       "maskId": 1,
-      "area": 318853
+      "area": 150685
     },
     {
-      "id": "tree",
-      "title": "树冠",
-      "color": 3,
-      "units": 9,
-      "stage": 1,
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 12,
+      "stage": 0,
       "maskId": 2,
-      "area": 71093
+      "area": 54217
     },
     {
-      "id": "ground",
-      "title": "草地",
-      "color": 3,
-      "units": 9,
-      "stage": 1,
-      "maskId": 3,
-      "area": 234489
-    },
-    {
-      "id": "flowers",
-      "title": "花朵",
-      "color": 0,
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
       "units": 6,
+      "stage": 0,
+      "maskId": 3,
+      "area": 7498
+    },
+    {
+      "id": "house",
+      "title": "小屋",
+      "color": 4,
+      "units": 9,
       "stage": 1,
       "maskId": 4,
-      "area": 22684
-    },
-    {
-      "id": "deer",
-      "title": "小鹿",
-      "color": 4,
-      "units": 12,
-      "stage": 2,
-      "maskId": 5,
-      "area": 117375
+      "area": 40317
     }
   ],
   "width": 1024,

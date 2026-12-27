@@ -1,6 +1,6 @@
 {
   "id": 3,
-  "name": "一朵小花",
+  "name": "花间来客",
   "tip": "按住滑动可预览侵染。只有消除的砂块会落砂。",
   "steps": 25,
   "weights": [
@@ -12,7 +12,7 @@
   "rows": 7,
   "seed": 45330,
   "infection": true,
-  "specials": false,
+  "specials": true,
   "tools": {
     "undo": 3,
     "hint": 12,
@@ -27,7 +27,7 @@
       "units": 12,
       "stage": 0,
       "maskId": 1,
-      "area": 127626
+      "area": 264308
     },
     {
       "id": "sun",
@@ -36,7 +36,7 @@
       "units": 6,
       "stage": 0,
       "maskId": 2,
-      "area": 21470
+      "area": 48125
     }
   ],
   "width": 1024,

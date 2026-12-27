@@ -6,6 +6,7 @@ export interface Preferences {
     quality: Quality;
 }
 export interface SaveData {
+    daily?: { day: number; best: number };
     version: 1;
     unlocked: number;
     completed: number[];
@@ -36,6 +37,9 @@ export class Save {
             this.data.unlocked = this.clamp(old.unlocked);
             this.data.completed = this.levels(old.completed);
             this.data.gallery = this.levels(old.gallery);
+            if (old.daily && Number.isSafeInteger(old.daily.day) && Number.isSafeInteger(old.daily.best) && old.daily.best >= 0) {
+                this.data.daily = old.daily;
+            }
             this.data.preferences = normalizePreferences(old.preferences);
         } catch {
             // The workshop remains playable when local storage is disabled or damaged.
@@ -48,6 +52,13 @@ export class Save {
         this.data.completed = this.levels([...this.data.completed, level]);
         this.data.gallery = this.levels([...this.data.gallery, level]);
         if (persist) this.persist();
+    }
+
+    recordDaily(day: number, score: number): void {
+        const record = this.data.daily;
+        if (record && (record.day > day || (record.day === day && record.best >= score))) return;
+        this.data.daily = { day, best: score };
+        this.persist();
     }
 
     update(options: Partial<Preferences>): void {

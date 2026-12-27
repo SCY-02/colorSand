@@ -1,7 +1,7 @@
 {
   "id": 10,
-  "name": "春日小猫",
-  "tip": "天空与太阳、草地与花朵、小猫与蝴蝶，依次解锁。",
+  "name": "冬窗小猫",
+  "tip": "先填窗外雪景，再为围巾、小猫和蝴蝶上色。",
   "steps": 36,
   "weights": [
     4,
@@ -30,7 +30,7 @@
       "units": 18,
       "stage": 0,
       "maskId": 1,
-      "area": 234642
+      "area": 63431
     },
     {
       "id": "sun",
@@ -39,7 +39,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 2,
-      "area": 16655
+      "area": 5356
     },
     {
       "id": "ground",
@@ -48,7 +48,7 @@
       "units": 15,
       "stage": 1,
       "maskId": 3,
-      "area": 261853
+      "area": 78122
     },
     {
       "id": "flowers",
@@ -57,7 +57,7 @@
       "units": 9,
       "stage": 1,
       "maskId": 4,
-      "area": 39444
+      "area": 69676
     },
     {
       "id": "cat",
@@ -66,7 +66,7 @@
       "units": 12,
       "stage": 2,
       "maskId": 5,
-      "area": 228391
+      "area": 170557
     },
     {
       "id": "butterfly",
@@ -75,7 +75,7 @@
       "units": 6,
       "stage": 2,
       "maskId": 6,
-      "area": 5447
+      "area": 786
     }
   ],
   "width": 1024,

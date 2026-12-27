@@ -1,5 +1,17 @@
 # 工坊美术提示词与来源
 
+## 四季关卡
+
+内置 image_gen 生成两张原始图集，存于 `art/source/paintings`。用途为关卡上色、选关和画册。共同风格为精细彩砂浮雕，左上光源，完整无字画面。
+
+spring-summer.png
+
+A production illustration atlas for an original premium miniature colored sand art game. EXACTLY SIX separate full bleed sand artworks, strict seamless 2 columns by 3 rows rectangular grid of equal panels, overall portrait aspect ratio 1:1 (square sheet with 6 landscape panels each 3:2). No margins, no dividing lines. Every panel a distinct intricate handcrafted bas-relief made entirely from thousands of tiny sparkling colored sand grains, soft upper-left light, raised rims and tactile subtle shadows, gorgeous storybook charm, large cute subjects, lush layered foreground and background, no text no lettering. Top left: SPRING big golden rising sun in pink dawn over terraced green hills, daisies and a little farmhouse. Top right: SPRING bright blue sky and fluffy cream clouds with a flying swallow over pink cherry tree river and bridge. Middle left: SPRING closeup large crimson poppies with yellow centers and ladybug in a sunny meadow. Middle right: SUMMER massive green tree in sunshine with tree swing, picnic blanket beside lake. Bottom left: SUMMER adorable orange goldfish swimming amid lily pads, underwater bubbles, clear deep turquoise blue pond. Bottom right: SUMMER large luminous purple butterfly perched on pink hydrangeas, blue violet dusk meadow. Each scene fills its entire rectangular cell. Consistent premium fine sand material; no frames, no gaps.
+
+autumn-winter.png
+
+Landscape 3:2 production illustration atlas. EXACTLY FOUR full bleed distinct landscape sand artworks in a strict 2 by 2 grid, equal quadrants, no dividers or margins. Each quadrant a distinct intricate handcrafted bas-relief made entirely from thousands of tiny sparkling colored sand grains, soft upper-left light, raised rims and tactile subtle shadows, gorgeous storybook charm, large cute subjects, lush layered foreground and background. Top left AUTUMN: sunny harvest garden, amber sun in blue sky, large purple butterfly above red dahlias and green leaves with pumpkins, red maples and rolling golden hills. Top right AUTUMN: cute spotted fawn curled beneath a golden orange maple tree, red mushrooms, red wildflowers, green moss, dusty blue sky. Bottom left WINTER: charming orange cottage with snow-covered roof, warm lit windows among snowy pine trees on the shore of a blue lake under a pale golden sun, blue sky. Bottom right WINTER: close-up of an adorable curled sleeping orange tabby kitten with red scarf on sage green knitted blanket under a snowy window, bright blue sky and golden sun outside, purple butterfly ornament on left, red berries and pine branches. Consistent premium miniature colored sand diorama texture everywhere. No frames no text no letters. Full bleed 4 separate panels.
+
 ## 工坊改版
 
 `art/source/backgrounds/atelier-v2.png` 用于首页和关卡的工坊背景。提示词：Portrait 9:20 background plate for an original premium mobile sand painting game, physically rendered cozy miniature Japanese craft atelier in warm honey oak and sage green. Straight down view of a broad very pale cream linen work mat occupying central 83 percent width and 90 percent height, tiny bamboo brush, window shadows and sage leaves at the edges. Golden hour daylight upper left, no text, no UI, no frames, no board, no artwork, no jars.

@@ -9,7 +9,7 @@ const { Workshop } = require('../.test-output/runtime/Workshop.js');
 const { Game } = require('../.test-output/runtime/core/Game.js');
 const { LEVELS } = require('../.test-output/runtime/core/Levels.js');
 const { GameScreen } = require('../.test-output/runtime/ui/GameScreen.js');
-const { TileArt } = require('../.test-output/runtime/ui/BoardView.js');
+const { TileArt, BoardView } = require('../.test-output/runtime/ui/BoardView.js');
 const { AudioManager } = require('../.test-output/runtime/audio/AudioManager.js');
 const { createPlatform } = require('../.test-output/runtime/platform/Platform.js');
 const { Node, UITransform, Label } = cc;
@@ -45,10 +45,72 @@ function tick(workshop, seconds) {
     for (let i = 0; i < seconds * 60; i++) workshop.update(1 / 60);
 }
 function touch(board, kind, index, id = 1, offset = [0, 0]) {
-    const side = (660 - 43) / 7;
+    const side = (board.getComponent(UITransform).width - 59) / 7;
     const x = (index % 7 - 3) * side + offset[0], y = (3 - Math.floor(index / 7)) * side + offset[1];
     board.emit(kind, { getID: () => id, getUILocation: () => board.point(x, y) });
 }
+
+test('season tabs switch the level list and respect the campaign lock', () => {
+    const { root, workshop } = boot();
+    click(root,'关卡选择');
+    assert.ok(text(root,'花田初晓'));
+    for (const [tab, name] of [['夏 · 听风','荷塘金鱼'],['秋 · 拾光','枫林小鹿'],['冬 · 暖雪','冬窗小猫']]) {
+        click(root, tab);
+        assert.ok(text(root,name));
+        assert.equal(find(root,name).listenerCount(event.TOUCH_END),0);
+        assert.equal(text(root,'花田初晓'),false);
+    }
+    click(root,'春 · 花开');
+    click(root,'花田初晓');
+    assert.equal(workshop.screen.game.level.id,1);
+    workshop.onDestroy();
+});
+
+test('daily challenge opens from home and survives pause and restart', () => {
+    const { root, workshop } = boot();
+    click(root, '每日追色');
+    assert.ok(text(root,'每日追色 · 冬窗小猫'));
+    const model = workshop.screen.game;
+    const initial = model.snapshot();
+    const move = model.hint(false);
+    const board = find(root,'三消棋盘');
+    touch(board,event.TOUCH_START,move.a);
+    touch(board,event.TOUCH_END,move.b);
+    tick(workshop,10);
+    assert.equal(model.chase.points,100);
+    assert.ok(text(root,'剩余 31 步'));
+    click(root,'设置');
+    click(root,'重开');
+    assert.deepEqual(workshop.screen.game.snapshot(),initial);
+    click(root,'设置');
+    click(root,'首页');
+    click(root,'开始游戏');
+    assert.equal(workshop.screen.game.chase,undefined);
+    workshop.onDestroy();
+});
+
+test('daily victory awards remaining steps and saves the score without unlocking story levels', () => {
+    const { root, workshop } = boot();
+    const { dailyLevel } = require('../.test-output/runtime/core/Levels.js');
+    workshop.play(9, dailyLevel(new Date(2026,11,27)));
+    const model = workshop.screen.game;
+    const board = find(root, '三消棋盘');
+    for (let i = 0; i < 32 && !model.ledger.complete; i++) {
+        const move = model.hint(false);
+        touch(board,event.TOUCH_START,move.a);
+        touch(board,event.TOUCH_END,move.b);
+        tick(workshop,12);
+    }
+    assert.ok(model.ledger.complete);
+    const score = model.chase.points + model.steps * 50;
+    assert.ok(text(root,'每日追色 · ' + score + ' 分'));
+    const saved = JSON.parse(store.get('colorsand-save'));
+    assert.equal(saved.daily.best,score);
+    assert.equal(saved.unlocked,0);
+    click(root,'再战一次');
+    assert.equal(workshop.screen.game.chase.points,0);
+    workshop.onDestroy();
+});
 
 test('startup scene references the Cocos Canvas, camera and real Workshop meta UUID', () => {
     const scene = JSON.parse(readFileSync('assets/scenes/Main.scene'));
@@ -76,12 +138,58 @@ test('local audio and tile textures have valid file headers and Cocos resource m
         assert.equal(meta.subMetas['6c48a'].name,'texture');
         assert.equal(meta.subMetas['6c48a'].userData.imageUuidOrDatabaseUri,meta.uuid);
     }
-    for (const name of ['click','select','swap','invalid','crumble','sand','infection','chain','release','land','region','win','music']) {
+    for (const kind of ['row','column','cross','burst','rainbow']) {
+        const path = 'assets/resources/art/blocks/special-' + kind + '.png';
+        const image = readFileSync(path);
+        assert.equal(image.readUInt32BE(16),3*256);
+        assert.equal(image.readUInt32BE(20),2*256);
+        assert.equal(image[25],3);
+        assert.ok(image.includes(Buffer.from('tRNS')));
+        assert.equal(JSON.parse(readFileSync(path+'.meta')).userData.type,'texture');
+    }
+    for (const name of ['click','select','swap','invalid','crumble','sand','infection','chain','chain2','chain3','special',
+        'clear-row','clear-column','clear-cross','clear-burst','clear-rainbow','release','land','region','win','music']) {
         const path = 'assets/resources/audio/' + name + '.wav';
         const wave = readFileSync(path);
         assert.equal(wave.toString('ascii',0,4),'RIFF');
         assert.equal(wave.toString('ascii',8,12),'WAVE');
         assert.equal(JSON.parse(readFileSync(path+'.meta')).importer,'audio-clip');
+    }
+});
+
+test('a merged tile replaces the ordinary sprite and returns to it after removal', () => {
+    const art = new TileArt(() => {});
+    const board = new BoardView(new Node(),7,7,art);
+    const grid = [...new Game(LEVELS[0]).grid];
+    const cell = find(board.root,'砂块 0');
+    const sprite = find(cell,'砂块贴图').getComponent(cc.Sprite);
+    for (const special of [undefined,'row','column','cross','burst','rainbow',undefined]) {
+        for (let color = 0; color < 6; color++) {
+            grid[0] = {special,color};
+            board.show(grid);
+            assert.equal(cell.children.filter(n => n.active).length,1);
+            assert.ok(sprite.node.active);
+            assert.equal(sprite.spriteFrame,special ? art.specials[special][color] : art.frames[color]);
+            if (special) assert.notEqual(sprite.spriteFrame.texture,art.frames[color].texture);
+        }
+    }
+    art.destroy();
+    assert.ok(Object.values(art.specials).flat().every(f => f.destroyed));
+});
+
+test('special creation and activation have distinct cues, with one accent per wave', () => {
+    for (const [kinds,expected] of [
+        [[], 'special'], [['row'],'clear-row'], [['column'],'clear-column'],
+        [['cross'],'clear-cross'], [['burst'],'clear-burst'], [['rainbow'],'clear-rainbow'],
+        [['row','column','row'],'clear-cross'], [['cross','rainbow'],'clear-rainbow'],
+    ]) {
+        const audio = new AudioManager(new Node(),{sound:true,music:false,volume:1});
+        audio.unlock();
+        const start = loaded.length;
+        audio.match(2,{before:kinds.map(special=>({special})),
+            resolution:{removed:kinds.map((_,i)=>i),creations:[{at:kinds.length,kind:'burst'}]}});
+        assert.deepEqual(loaded.slice(start),['audio/'+expected]);
+        audio.destroy();
     }
 });
 
@@ -97,10 +205,10 @@ test('menu, click and swipe, input lock, pause, win, next level, and persisted g
     touch(board,event.TOUCH_START,invalid.b);
     touch(board,event.TOUCH_END,invalid.b);
     tick(workshop, .5);
-    assert.ok(text(root,'没有形成三消，已还原'));
+    assert.ok(text(root,'未连成三格或田字，已还原'));
     assert.ok(text(root,'剩余 18 步'));
     const move = reference.hint(false);
-    const side = (660 - 43) / 7;
+    const side = (board.getComponent(UITransform).width - 59) / 7;
     const offset = [(move.b % 7 - move.a % 7) * side * 2, (Math.floor(move.a/7) - Math.floor(move.b/7)) * side * 2];
     touch(board,event.TOUCH_START,move.a);
     touch(board,event.TOUCH_MOVE,move.a,1,offset);
@@ -116,14 +224,14 @@ test('menu, click and swipe, input lock, pause, win, next level, and persisted g
     tick(workshop, 10);
     assert.ok(text(root,'剩余 17 步'));
     assert.equal(reference.ledger.complete,true);
-    assert.ok(text(root,'小太阳 · 已收入画册'));
+    assert.ok(text(root,'花田初晓 · 已收入画册'));
     assert.deepEqual(JSON.parse(store.get('colorsand-save')).gallery,[0]);
     click(root,'下一关');
-    assert.ok(text(root,'第 2 关 · 蓝天与云朵'));
+    assert.ok(text(root,'第 2 关 · 春燕过桥'));
     click(root,'设置');
     click(root,'首页');
     click(root,'我的画册');
-    click(root,'小太阳');
+    click(root,'花田初晓');
     assert.ok(find(root,'画布动态纹理'));
     assert.ok(loaded.includes('audio/win'));
     workshop.onDestroy();

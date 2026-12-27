@@ -1,7 +1,7 @@
 import { INFECT_PRIORITY, mix, quantities, Sand } from './Palette';
 import { Random } from './Random';
 
-export type Special = 'row' | 'column' | 'burst' | 'rainbow';
+export type Special = 'row' | 'column' | 'cross' | 'burst' | 'rainbow';
 export interface Tile { color: Sand; special?: Special }
 export type Grid = readonly Tile[];
 export interface BoardConfig {
@@ -11,7 +11,7 @@ export interface BoardConfig {
     infection: boolean;
     specials: boolean;
 }
-export interface Line { cells: number[]; axis: 'row' | 'column' }
+export interface Line { cells: number[]; axis: 'row' | 'column' | 'square' }
 export interface Move { a: number; b: number }
 export interface Infection { at: number; from: number; color: Sand }
 export interface Resolution {
@@ -59,7 +59,19 @@ export class Board {
         };
         for (let y = 0; y < rows; y++) scan(y * columns, 1, columns, 'row');
         for (let x = 0; x < columns; x++) scan(x, columns, rows, 'column');
+        if (this.config.specials) {
+            const read = (i: number) => grid[i].color;
+            for (let y = 0; y < rows - 1; y++) for (let x = 0; x < columns - 1; x++) {
+                const i = y * columns + x;
+                if (this.square(i, read)) result.push({ axis: 'square', cells: [i,i+1,i+columns,i+columns+1] });
+            }
+        }
         return result;
+    }
+
+    private square(i: number, read: (at: number) => Sand): boolean {
+        const below = i + this.config.columns, c = read(i);
+        return c === read(i+1) && c === read(below) && c === read(below+1);
     }
 
     swapped(grid: Grid, { a, b }: Move): Tile[] {
@@ -74,24 +86,32 @@ export class Board {
             for (const b of this.neighbors(a)) {
                 if (b <= a) continue;
                 if (grid[a].special === 'rainbow' || grid[b].special === 'rainbow' ||
-                    (grid[a].color !== grid[b].color && (this.formsLine(grid, a, b) || this.formsLine(grid, b, a)))) moves.push({ a, b });
+                    (grid[a].color !== grid[b].color && (this.formsMatch(grid, a, b) || this.formsMatch(grid, b, a)))) moves.push({ a, b });
             }
         }
         return moves;
     }
 
-    private formsLine(grid: Grid, at: number, other: number): boolean {
+    private formsMatch(grid: Grid, at: number, other: number): boolean {
         const { columns, rows } = this.config;
         const color = grid[other].color;
         const x = at % columns, y = Math.floor(at / columns);
-        const read = (i: number) => i === other ? grid[at].color : grid[i].color;
+        const read = (i: number) => i === at ? color : i === other ? grid[at].color : grid[i].color;
         const run = (position: number, end: number, stride: number) => {
             let count = 1;
             for (let i = 1; i <= 2 && position >= i && read(at - i * stride) === color; i++) count++;
             for (let i = 1; i <= 2 && position + i < end && read(at + i * stride) === color; i++) count++;
             return count >= 3;
         };
-        return run(x, columns, 1) || run(y, rows, columns);
+        if (run(x, columns, 1) || run(y, rows, columns)) return true;
+        if (this.config.specials) {
+            for (let iy = Math.max(0,y-1); iy <= Math.min(y,rows-2); iy++) {
+                for (let ix = Math.max(0,x-1); ix <= Math.min(x,columns-2); ix++) {
+                    if (this.square(iy * columns + ix, read)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     resolve(grid: Grid, move?: Move): Resolution {
@@ -117,6 +137,10 @@ export class Board {
             const x = at % columns;
             const y = Math.floor(at / columns);
             switch (grid[at].special) {
+                case 'cross':
+                    for (let i = 0; i < columns; i++) add(y * columns + i);
+                    for (let i = 0; i < rows; i++) add(i * columns + x);
+                    break;
                 case 'row':
                     for (let i = 0; i < columns; i++) add(y * columns + i);
                     break;
@@ -159,12 +183,15 @@ export class Board {
                 }
             }
             const five = group.find(line => line.cells.length >= 5);
-            const four = group.find(line => line.cells.length === 4);
-            const pattern = five?.cells ?? (group.length > 1 ? [...cells] : four?.cells);
+            const square = group.some(line => line.axis === 'square');
+            const four = group.find(line => line.cells.length === 4 && line.axis !== 'square');
+            // One reward per connected match. A five outranks a square.
+            const pattern = five?.cells ?? (square || group.length > 1 ? [...cells] : four?.cells);
             if (!pattern) continue;
             const eligible = pattern.filter(at => !grid[at].special).sort((a, b) => a - b);
             const at = [move?.b, move?.a, ...eligible].find(index => index !== undefined && eligible.includes(index));
-            if (at !== undefined) creations.push({ at, kind: five ? 'rainbow' : group.length > 1 ? 'burst' : four!.axis });
+            const kind = five ? 'rainbow' : square ? 'cross' : group.length > 1 ? 'burst' : four?.axis;
+            if (at !== undefined && kind && kind !== 'square') creations.push({ at, kind });
         }
         return creations;
     }
@@ -295,6 +322,10 @@ export class Board {
     private excluded(grid: Grid, at: number): Sand[] {
         const { columns } = this.config;
         const colors: Sand[] = [];
+        if (this.config.specials && at >= columns && at % columns > 0 &&
+            grid[at-1].color === grid[at-columns].color && grid[at-1].color === grid[at-columns-1].color) {
+            colors.push(grid[at-1].color);
+        }
         if (at % columns >= 2 && grid[at - 1].color === grid[at - 2].color) colors.push(grid[at - 1].color);
         if (at >= 2 * columns && grid[at - columns].color === grid[at - 2 * columns].color) colors.push(grid[at - columns].color);
         return colors;

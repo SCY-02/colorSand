@@ -1,6 +1,6 @@
 {
   "id": 6,
-  "name": "紫色蝴蝶",
+  "name": "暮色蝶影",
   "tip": "蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。",
   "steps": 32,
   "weights": [
@@ -30,7 +30,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 1,
-      "area": 57978
+      "area": 72834
     },
     {
       "id": "flowers",
@@ -39,7 +39,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 2,
-      "area": 121092
+      "area": 68205
     }
   ],
   "width": 1024,

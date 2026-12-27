@@ -55,6 +55,9 @@ class Graphics {
     roundRect() { this.paths++; }
     rect() { this.paths++; }
     circle() { this.paths++; }
+    moveTo() { this.paths++; }
+    lineTo() {}
+    close() {}
     fill() {}
     stroke() {}
 }

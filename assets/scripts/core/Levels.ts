@@ -12,6 +12,7 @@ export interface Region {
 }
 export interface Tools { undo: number; hint: number; paint: number; shuffle: number }
 export interface Level extends BoardConfig {
+    daily?: number;
     id: number;
     name: string;
     tip: string;
@@ -30,24 +31,44 @@ type RegionData = readonly [Shape, Sand, number, number?];
 function level(id: number, name: string, tip: string, steps: number, weights: number[], regions: RegionData[]): Level {
     return {
         id, name, tip, steps, weights, columns: 7, rows: 7, seed: 40113 + id * 1739,
-        infection: id >= 3, specials: id >= 6, tools: { undo: 3, hint: id <= 3 ? 12 : 8, paint: id <= 2 ? 0 : 5, shuffle: 3 },
+        infection: id >= 3, specials: true, tools: { undo: 3, hint: id <= 3 ? 12 : 8, paint: id <= 2 ? 0 : 5, shuffle: 3 },
         regions: regions.map(([shape, color, units, stage = 0]) => ({ id: shape, title: titles[shape], color, units, stage })),
     };
 }
 
+export const CHAPTERS = [
+    { title: '春 · 花开', start: 1, color: '#9F4558' },
+    { title: '夏 · 听风', start: 4, color: '#146D66' },
+    { title: '秋 · 拾光', start: 7, color: '#A34E1F' },
+    { title: '冬 · 暖雪', start: 9, color: '#365D92' },
+] as const;
+
+export function chapterIndex(id: number): number {
+    return CHAPTERS.filter(chapter => id >= chapter.start).length - 1;
+}
+
 export const LEVELS: readonly Level[] = [
-    level(1, '小太阳', '滑动砂块，或依次点击相邻两格。三个同色连成一线即可消除。', 18, [3, 5, 3], [['sun', Y, 9]]),
-    level(2, '蓝天与云朵', '消除蓝砂填天空，消除黄砂点亮云朵。', 23, [3, 4, 5], [['sky', B, 12], ['clouds', Y, 6]]),
-    level(3, '一朵小花', '按住滑动可预览侵染。只有消除的砂块会落砂。', 25, [5, 4, 4], [['flowers', R, 12], ['sun', Y, 6]]),
-    level(4, '绿色小树', '黄砂与蓝砂接触可调成绿砂，连成三格后再收集。', 30, [3, 5, 5, 1], [['tree', G, 6], ['sun', Y, 6]]),
-    level(5, '橙色小鱼', '先填海水，暂存的橙砂将在小鱼解锁时自动落下。', 32, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
-    level(6, '紫色蝴蝶', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 32, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
-    level(7, '彩虹花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 28, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
-    level(8, '海边小屋', '先铺海水，再收集橙砂盖小屋。', 30, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
-    level(9, '森林小鹿', '可以用调色瓶补齐一条三连。小鹿最后上色。', 31, [4, 4, 4, 1.8, 1.7, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
-    level(10, '春日小猫', '天空与太阳、草地与花朵、小猫与蝴蝶，依次解锁。', 36, [4, 4, 4, 1.6, 1.6, 1.5],
+    level(1, '花田初晓', '滑动三消，横向四连合成横消，竖向四连合成竖消。', 18, [3, 5, 3], [['sun', Y, 9]]),
+    level(2, '春燕过桥', '同色砂块拼成田字，合成十字砂块，消除时横竖齐清。', 23, [3, 4, 5], [['sky', B, 12], ['clouds', Y, 6]]),
+    level(3, '花间来客', '按住滑动可预览侵染。只有消除的砂块会落砂。', 25, [5, 4, 4], [['flowers', R, 12], ['sun', Y, 6]]),
+    level(4, '湖畔秋千', '黄砂与蓝砂接触可调成绿砂，连成三格后再收集。', 30, [3, 5, 5, 1], [['tree', G, 6], ['sun', Y, 6]]),
+    level(5, '荷塘金鱼', '先填池水，暂存的橙砂将在小鱼解锁时自动落下。', 32, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
+    level(6, '暮色蝶影', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 32, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
+    level(7, '丰收花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 28, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
+    level(8, '枫林小鹿', '先铺满天空，再为枫林和小鹿上色。', 31, [4, 4, 4, 1.8, 1.7, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
+    level(9, '雪湖木屋', '先铺满湖面和天空，再为木屋点灯。', 30, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
+    level(10, '冬窗小猫', '先填窗外雪景，再为围巾、小猫和蝴蝶上色。', 36, [4, 4, 4, 1.6, 1.6, 1.5],
         [['sky', B, 18], ['sun', Y, 9], ['ground', G, 15, 1], ['flowers', R, 9, 1], ['cat', O, 12, 2], ['butterfly', P, 6, 2]]),
 ];
+
+export function dailyLevel(date: Date): Level {
+    const daily = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+    return {
+        ...LEVELS[9], daily, seed: daily, name: '每日追色', steps: 32,
+        tools: { undo: 3, hint: 6, paint: 1, shuffle: 2 },
+        tip: '首波消除目标色得分，连中三次送一瓶调色瓶',
+    };
+}
 
 export function validateLevel(config: Level): void {
     const reachable = new Set(config.weights.flatMap((weight, color) => weight > 0 ? [color] : []));

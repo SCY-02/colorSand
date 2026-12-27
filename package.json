@@ -6,7 +6,7 @@
     "version": "3.8.8"
   },
   "scripts": {
-    "art": "python tools/author_cat_canvas.py && npm run check:core && node tools/export_artwork.cjs && python tools/generate_art.py && python tools/redesign_art.py && python tools/build_workshop_art.py && node tools/ensure_meta.mjs",
+    "art": "python tools/seasonal_art.py && npm run check:core && node tools/export_artwork.cjs && python tools/generate_art.py && python tools/redesign_art.py && python tools/build_workshop_art.py && node tools/ensure_meta.mjs",
     "test": "tsc -p tsconfig.core.json && tsc -p tsconfig.check.json && node --test tests/*.mjs",
     "check:core": "tsc -p tsconfig.core.json",
     "check": "tsc -p tsconfig.check.json --noEmit"

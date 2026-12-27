@@ -18,9 +18,9 @@ export function surface(parent: Node, path: string, w: number, h: number): Node 
     return node;
 }
 
-export const INK = '#342B20';
-export const PAPER = '#FFF5DF';
-export const GREEN = '#315D4A';
+export const INK = '#573C2B';
+export const PAPER = '#FFFAEB';
+export const GREEN = '#206952';
 export const WOOD = '#BC8953';
 export const tint = (hex: string) => new Color().fromHEX(hex);
 
@@ -63,40 +63,48 @@ export function label(parent: Node, name: string, x: number, y: number, size: nu
     return text;
 }
 
-export interface Control { node: Node; title: Label; enabled(value: boolean): void }
+export interface Control { node: Node; title: Label; count?: Label; enabled(value: boolean): void }
 
 export function card(g: Graphics, w: number, h: number, dark = false): void {
-    rect(g, -w / 2, -h / 2 - 9, w, h, '#34281B3D', 29);
-    rect(g, -w / 2, -h / 2, w, h, dark ? '#203E31' : '#9E784E', 28);
-    rect(g, -w / 2 + 2, -h / 2 + 5, w - 4, h - 6, dark ? '#365946' : '#FCEDCF', 26);
-    rect(g, -w / 2 + 7, h / 2 - 8, w - 14, 2, dark ? '#76917A' : '#FFF8E8', 1);
+    rect(g, -w / 2, -h / 2 - 8, w, h, '#70391129', 34);
+    rect(g, -w / 2, -h / 2, w, h, dark ? '#18533F' : '#DAB890', 34);
+    rect(g, -w / 2 + 2, -h / 2 + 5, w - 4, h - 5, dark ? '#2A7964' : PAPER, 32);
 }
 
 export function button(parent: Node, text: string, x: number, y: number, w: number, action: () => void,
     primary = false, h = 76, icon?: string): Control {
     const g = graphics(parent, text, x, y, w, h);
-    const material = surface(g.node, primary || icon ? 'buttons/atelier-sage' : 'buttons/atelier-oak', w - 4, h - 5);
-    const glyph = icon ? surface(g.node, 'icons/' + icon, 35, 35) : undefined;
-    const title = label(g.node, text, 0, icon ? -18 : 1, icon ? 22 : h < 64 ? 24 : 30, w - 14, icon ? 31 : h - 8);
+    const glyph = icon ? surface(g.node, 'icons/' + icon, 62, 62) : undefined;
+    const title = label(g.node, text, 0, 2, icon ? 24 : h >= 100 ? 42 : h < 64 ? 24 : 30, w - 12, icon ? 32 : h - 8);
+    title.isBold = true;
+    const badge = icon ? graphics(g.node, '次数', 44, 30) : undefined;
+    const count = badge ? label(badge.node, '', 0, 1, 21, 42, 28) : undefined;
+    if (count) count.isBold = true;
     let active = true;
     const draw = (pressed = false) => {
         g.clear();
-        rect(g, -w / 2, -h / 2 - 3, w, h, primary ? '#244A35' : '#C4A789', 23);
-        rect(g, -w / 2, -h / 2 + (pressed ? 0 : 3), w, h - 2,
-            !active ? '#DECFB7' : primary ? (pressed ? '#315D48' : GREEN) : (pressed ? '#F0DCC0' : PAPER), 23);
-        title.color = tint(!active ? '#62513E' : primary || icon ? PAPER : INK);
-        material.active = active;
-        material.setPosition(0, pressed ? 0 : 3);
-        if (glyph) {
-            glyph.active = active;
-            glyph.setPosition(0, pressed ? 13 : 16);
+        const lift = pressed ? -3 : 2;
+        const radius = icon ? 31 : h / 2;
+        const face = !active ? '#847662' : primary ? '#237A61' : PAPER;
+        const rim = !active ? '#655742' : primary ? '#155744' : '#CA955E';
+        rect(g, -w / 2, -h / 2 - 6, w, h, '#743B1D28', radius);
+        rect(g, -w / 2, -h / 2 - 2, w, h, rim, radius);
+        rect(g, -w / 2 + 2, -h / 2 + 4 + lift, w - 4, h - 5, face, radius);
+        rect(g, -w / 2 + 7, -h / 2 + 10 + lift, w - 14, h - 13, '#FFFFFF20', radius);
+        title.color = tint(primary ? '#FFFFFF' : INK);
+        title.node.setPosition(0, lift + (icon ? -24 : 1));
+        if (glyph && badge && count) {
+            glyph.setPosition(0, lift + 14);
+            badge.clear();
+            rect(badge, -21, -15, 42, 30, active ? '#FFDC86' : '#ECE2D3', 15);
+            count.color = tint(INK);
         }
     };
     draw();
     g.node.on(Node.EventType.TOUCH_START, () => { if (active) draw(true); });
     g.node.on(Node.EventType.TOUCH_CANCEL, () => draw());
     g.node.on(Node.EventType.TOUCH_END, () => { draw(); if (active) action(); });
-    return { node: g.node, title, enabled(value) { if (active !== value) { active = value; draw(); } } };
+    return { node: g.node, title, count, enabled(value) { if (active !== value) { active = value; draw(); } } };
 }
 
 export function wood(g: Graphics, w: number, h: number, tray = false): void {

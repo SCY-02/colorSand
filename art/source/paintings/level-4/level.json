@@ -1,6 +1,6 @@
 {
   "id": 4,
-  "name": "绿色小树",
+  "name": "湖畔秋千",
   "tip": "黄砂与蓝砂接触可调成绿砂，连成三格后再收集。",
   "steps": 30,
   "weights": [
@@ -13,7 +13,7 @@
   "rows": 7,
   "seed": 47069,
   "infection": true,
-  "specials": false,
+  "specials": true,
   "tools": {
     "undo": 3,
     "hint": 8,
@@ -28,7 +28,7 @@
       "units": 6,
       "stage": 0,
       "maskId": 1,
-      "area": 153727
+      "area": 192243
     },
     {
       "id": "sun",
@@ -37,7 +37,7 @@
       "units": 6,
       "stage": 0,
       "maskId": 2,
-      "area": 21470
+      "area": 45882
     }
   ],
   "width": 1024,

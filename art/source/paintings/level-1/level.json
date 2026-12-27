@@ -1,7 +1,7 @@
 {
   "id": 1,
-  "name": "小太阳",
-  "tip": "滑动砂块，或依次点击相邻两格。三个同色连成一线即可消除。",
+  "name": "花田初晓",
+  "tip": "滑动三消，横向四连合成横消，竖向四连合成竖消。",
   "steps": 18,
   "weights": [
     3,
@@ -12,7 +12,7 @@
   "rows": 7,
   "seed": 41852,
   "infection": false,
-  "specials": false,
+  "specials": true,
   "tools": {
     "undo": 3,
     "hint": 12,
@@ -27,7 +27,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 1,
-      "area": 101760
+      "area": 56664
     }
   ],
   "width": 1024,

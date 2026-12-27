@@ -4,6 +4,7 @@ resampling for IDs. Source and preview images never enter the resources bundle.
 """
 import json
 import math
+from special_art import build_specials
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps
@@ -95,10 +96,12 @@ for name in ('red','yellow','blue','green','orange','purple'):
 sheet=Image.new('RGB',(768,512),'#f4ead8')
 for i,im in enumerate(samples):sheet.paste(im,(i%3*256,i//3*256),im)
 sheet.save(ART/'previews/sand-palette.png',optimize=True)
+build_specials(OUT/'blocks',ART/'previews')
 (ART/'previews/validation.json').write_text(json.dumps(report,indent=2),encoding='utf8')
 manifest=[]
 for p in OUT.rglob('*.png'):
     im=Image.open(p)
-    manifest.append(dict(path=p.relative_to(ROOT).as_posix(),size=list(im.size),bytes=p.stat().st_size,source='deterministic workshop pipeline; blocks use shared AI sand relief',light='upper left',purpose=p.parent.name))
+    source = 'art/source/blocks/special-sculptures.png' if p.name.startswith('special-') else 'deterministic workshop pipeline; blocks use shared AI sand relief'
+    manifest.append(dict(path=p.relative_to(ROOT).as_posix(),size=list(im.size),bytes=p.stat().st_size,source=source,light='upper left',purpose=p.parent.name))
 (ART/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')
 print(f'Validated {len(report)} paintings and {len(manifest)} runtime textures')

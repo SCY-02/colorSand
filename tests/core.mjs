@@ -32,6 +32,59 @@ test('the illustrated cat reveals only the high-resolution pixels belonging to a
 
 const { Sand: C } = palette;
 const { Game, Phase } = game;
+test('daily targets are reachable, score once per swap and restore the third-hit reward on undo', () => {
+    const date = new Date(2026, 11, 27, 9);
+    const daily = levels.dailyLevel(date);
+    assert.equal(daily.daily, 20261227);
+    const model = new Game(daily);
+    assert.deepEqual(model.snapshot(), new Game(levels.dailyLevel(new Date(2026, 11, 27, 23))).snapshot());
+    assert.notDeepEqual(model.grid, new Game(levels.dailyLevel(new Date(2026, 11, 28))).grid);
+    const normal = new Game(levels.LEVELS[9], daily.seed);
+    for (let hit = 1; hit <= 4; hit++) {
+        const before = model.snapshot();
+        const move = model.hint(false);
+        assert.ok(model.preview(move).units[model.chase.target]);
+        model.swap(move);
+        model.finish();
+        normal.swap(move);
+        normal.finish();
+        assert.deepEqual(model.grid, normal.grid);
+        assert.deepEqual(model.ledger.snapshot(), normal.ledger.snapshot());
+        assert.equal(model.chase.points, [0,100,300,600,900][hit]);
+        assert.equal(model.tools.paint, hit >= 3 ? 2 : 1);
+        if (hit === 3) {
+            const after = model.snapshot();
+            assert.ok(model.undo());
+            assert.deepEqual(model.chase, before.chase);
+            assert.equal(model.tools.paint, 1);
+            model.swap(move);
+            model.finish();
+            assert.deepEqual(model.chase, after.chase);
+            assert.equal(model.tools.paint, 2);
+        }
+    }
+    const miss = model.board.legal(model.grid).find(move => !model.preview(move).units[model.chase.target]);
+    assert.ok(miss);
+    model.swap(miss);
+    model.finish();
+    assert.equal(model.chase.streak, 0);
+    assert.equal(model.chase.points, 900);
+});
+
+test('daily best is local to the day and independent of the campaign', () => {
+    const data = new Map();
+    const port = { getItem: key => data.get(key), setItem: (key,value) => data.set(key,value) };
+    const save = new saves.Save(port,10);
+    save.recordDaily(20261227, 1750);
+    save.recordDaily(20261227, 1200);
+    const loaded = new saves.Save(port,10);
+    assert.equal(loaded.data.daily.best, 1750);
+    assert.equal(loaded.data.unlocked, 0);
+    assert.deepEqual(loaded.data.gallery, []);
+    loaded.recordDaily(20261228, 800);
+    assert.equal(loaded.data.daily.best, 800);
+});
+
 test('yellow match releases only yellow and infects blue from a snapshot', () => {
     const b = new board.Board({ columns: 3, rows: 3, weights: [1,1,1], infection: true, specials: false });
     const grid = [1,1,1,2,0,2,0,2,0].map(color => ({ color }));
@@ -41,10 +94,66 @@ test('yellow match releases only yellow and infects blue from a snapshot', () =>
     assert.equal(result.infections.find(hit => hit.at === 4).color, C.Orange);
     assert.equal(palette.mix(C.Red,C.Blue), C.Purple);
 });
+test('all boards start ordinary and level one earns specials by matching', () => {
+    for (const level of [...levels.LEVELS, levels.dailyLevel(new Date(2026,11,28))]) {
+        const game = new Game(level);
+        assert.equal(level.specials,true);
+        assert.ok(game.grid.every(tile => !tile.special));
+        game.shuffle();
+        assert.ok(game.grid.every(tile => !tile.special));
+    }
+    const g = new Game(levels.LEVELS[0]);
+    const move = g.board.legal(g.grid).find(m => g.preview(m).creations.some(c => c.kind === 'rainbow'));
+    assert.ok(move);
+    const turn = g.swap(move);
+    const {before,resolution,tinted} = turn.rounds[0];
+    const {at,kind} = resolution.creations[0];
+    assert.ok(!before[at].special && !resolution.removed.includes(at));
+    assert.equal(tinted[at].special,kind);
+    assert.equal(resolution.units.reduce((sum,n)=>sum+n,0),new Set(resolution.removed).size);
+    assert.equal(g.steps,g.level.steps-1);
+});
+
+test('a square alone is a legal swap, paying three cells and reserving the fourth', () => {
+    const game = new Game(levels.LEVELS[0]);
+    const move = game.board.legal(game.grid).find(m => {
+        const lines = game.board.lines(game.board.swapped(game.grid,m));
+        return lines.length===1 && lines[0].axis==='square';
+    });
+    assert.ok(move);
+    const preview = game.preview(move);
+    const turn = game.swap(move);
+    assert.ok(turn.valid);
+    assert.equal(game.steps,game.level.steps-1);
+    const {before,tinted,resolution} = turn.rounds[0];
+    assert.deepEqual(resolution,preview);
+    const {at,kind} = resolution.creations[0];
+    assert.equal(kind,'cross');
+    assert.ok(at===move.a || at===move.b);
+    assert.equal(tinted[at].special,'cross');
+    assert.ok(!resolution.removed.includes(at));
+    assert.equal(resolution.removed.length,3);
+    assert.equal(resolution.units[before[at].color],3);
+});
+
+test('cross clears both axes once using the original colors on a rectangular board', () => {
+    const b = new board.Board({columns:6,rows:4,weights:[1,1,1],infection:true,specials:true});
+    const grid = Array.from({length:24},(_,i)=>({color:(i%6+Math.floor(i/6))%3}));
+    for (const at of [7,8,9]) grid[at]={color:C.Purple};
+    grid[8].special='cross';
+    const result=b.resolve(grid);
+    const expected=[2,6,7,8,9,10,11,14,20];
+    assert.deepEqual(result.removed,expected);
+    const units=palette.quantities();
+    for (const at of expected) units[grid[at].color]++;
+    assert.deepEqual(result.units,units);
+});
+
 test('special patterns reserve one cell and intersections are unique', () => {
     const b = new board.Board({ columns: 5, rows: 5, weights: [1,1,1], infection: false, specials: true });
     for (const [indexes, expected] of [
         [[0,1,2,3], 'row'], [[0,5,10,15], 'column'], [[0,1,2,3,4], 'rainbow'],
+        [[0,1,5,6], 'cross'], [[0,1,2,5,6,7], 'cross'], [[0,1,2,3,4,5,6], 'rainbow'],
         [[0,1,2,5,10], 'burst'], [[0,1,2,6,11], 'burst'],
     ]) {
         const g = Array.from({ length: 25 }, (_, i) => ({ color: indexes.includes(i) ? 3 : (i % 5 + Math.floor(i / 5)) % 3 }));
@@ -93,14 +202,49 @@ test('last move completes before failure is checked', () => {
     g.swap(m); g.finish();
     assert.equal(g.phase,Phase.Won);
 });
+function sandHue(r,g,b) {
+    const high=Math.max(r,g,b), delta=high-Math.min(r,g,b);
+    if (high<48 || delta/high<.16) return undefined;
+    const sector=high===r ? (g-b)/delta : high===g ? 2+(b-r)/delta : 4+(r-g)/delta;
+    const hue=(sector*60+360)%360;
+    if (hue<15 || hue>=333) return C.Red;
+    if (hue<41) return C.Orange;
+    if (hue<66) return C.Yellow;
+    if (hue<172) return C.Green;
+    if (hue<250) return C.Blue;
+    return C.Purple;
+}
+
+test('each sand cell reveals only matching pigment and leaves printed scenery unchanged', () => {
+    for (const level of levels.LEVELS) {
+        const art=new artwork.Artwork(level.regions);
+        const {width,height,color,outline}=art.detailed;
+        for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+            const id=art.mask[(y>>1)*artwork.ART_WIDTH+(x>>1)];
+            const p=(y*width+x)*4;
+            if (!id) {
+                for (let c=0;c<4;c++) assert.equal(outline[p+c],color[p+c]);
+            } else {
+                assert.equal(sandHue(color[p],color[p+1],color[p+2]),level.regions[id-1].color,
+                    `${level.name} @ ${x},${y}`);
+            }
+        }
+    }
+});
+
 test('every painting has a distinct playable color mask within the texture', () => {
     for(const level of levels.LEVELS){
         const a=new artwork.Artwork(level.regions);
+        assert.ok(a.detailed,level.name);
+        assert.ok(a.mask.every(id=>id<=level.regions.length),level.name);
+        assert.equal(a.order.flat().length,a.mask.filter(Boolean).length);
         a.order.forEach(region=>assert.ok(region.length>30));
         a.target(0,.4);
         for(let i=0;i<500;i++) a.step();
         assert.equal(a.amounts[0],Math.floor(a.order[0].length*.4));
         a.sand.forEach((value,i)=>{if(value) assert.equal(a.mask[i],1);});
+        a.reset(level.regions.map(()=>1));
+        assert.deepEqual(a.detailed.render(a.sand),a.detailed.color);
     }
 });
 test('vertical matches, cross intersections, and actual mixed-color elimination', () => {
@@ -225,7 +369,11 @@ test('safe area keeps all portrait content inside the screen and rectangular boa
         const gaps={top:50,right:5,bottom:20,left:15};
         const f=layout.fit(width,height,gaps);
         assert.ok(f.scale*750+gaps.left+gaps.right<=width+1e-8);
-        assert.ok(f.scale*1624+gaps.top+gaps.bottom<=height+1e-8);
+        assert.ok(f.scale*layout.DESIGN.height+gaps.top+gaps.bottom<=height+1e-8);
+        const view = layout.workshopLayout((height-gaps.top-gaps.bottom)/f.scale);
+        assert.ok(view.boardY - layout.GAME_LAYOUT.width / 2 > view.jarY + 60);
+        assert.ok(view.jarY - 70 > view.paintingY + view.paintingHeight / 2 + 19);
+        assert.ok(view.paintingY - view.paintingHeight / 2 - 19 > -600 - view.offset);
     }
     assert.equal(layout.cellAt(-61,-10,60,7,4),16);
     assert.equal(layout.swipeNeighbor(3,0,-131,60,7,4),10);

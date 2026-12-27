@@ -1,7 +1,7 @@
 {
   "id": 5,
-  "name": "橙色小鱼",
-  "tip": "先填海水，暂存的橙砂将在小鱼解锁时自动落下。",
+  "name": "荷塘金鱼",
+  "tip": "先填池水，暂存的橙砂将在小鱼解锁时自动落下。",
   "steps": 32,
   "weights": [
     5,
@@ -14,7 +14,7 @@
   "rows": 7,
   "seed": 48808,
   "infection": true,
-  "specials": false,
+  "specials": true,
   "tools": {
     "undo": 3,
     "hint": 8,
@@ -29,7 +29,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 1,
-      "area": 277265
+      "area": 266597
     },
     {
       "id": "fish",
@@ -38,7 +38,7 @@
       "units": 9,
       "stage": 1,
       "maskId": 2,
-      "area": 126921
+      "area": 71905
     }
   ],
   "width": 1024,

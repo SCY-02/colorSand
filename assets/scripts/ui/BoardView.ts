@@ -1,4 +1,4 @@
-import { Color, Graphics, Node, Rect, resources, Sprite, SpriteFrame, Texture2D } from 'cc';
+import { Graphics, Node, Rect, resources, Sprite, SpriteFrame, Texture2D } from 'cc';
 import { Grid, Move, Resolution, Special, Tile } from '../core/Board';
 import { GAME_LAYOUT } from '../core/Layout';
 import { HEX, Sand } from '../core/Palette';
@@ -7,28 +7,82 @@ import { dot, graphics, item, rect, tint, wood } from './Ui';
 
 const FILE = ['red', 'yellow', 'blue', 'green', 'orange', 'purple'];
 const ease = (t: number) => 1 - (1 - t) ** 3;
+const INSET = ['#A12D40', '#AC660E', '#245A97', '#247451', '#B64B18', '#684398'];
+const IVORY = '#FFFBE5';
+
+function polygon(g: Graphics, x: number, y: number, r: number, points: number[], color: string): void {
+    g.fillColor = tint(color);
+    g.moveTo(x + points[0] * r, y + points[1] * r);
+    for (let i = 2; i < points.length; i += 2) g.lineTo(x + points[i] * r, y + points[i + 1] * r);
+    g.close();
+    g.fill();
+}
+
+function rays(n: number, inner: number): number[] {
+    const points: number[] = [];
+    for (let i = 0; i < n * 2; i++) {
+        const a = Math.PI * i / n, r = i % 2 ? inner : 1;
+        points.push(Math.sin(a) * r, Math.cos(a) * r);
+    }
+    return points;
+}
+
+const STAMPS = [
+    [0,-.94,-.92,0,-1,.48,-.68,.85,-.3,.85,0,.53,.3,.85,.68,.85,1,.48,.92,0],
+    rays(9,.7),
+    [0,1.12,.69,.1,.74,-.39,.48,-.82,0,-1,-.48,-.82,-.74,-.39,-.69,.1],
+    [-.94,-.87,-.63,.27,-.07,.8,1,1,.69,-.09,.24,-.63,-.68,-.85,.5,.53],
+    rays(5,.65), rays(5,.49),
+];
+
+/** Miniature of the matching board tile, shared by previews and color controls. */
+export function sandBadge(g: Graphics, x: number, y: number, size: number, c: Sand): void {
+    const face = (w: number, dy: number, color: string) =>
+        rect(g, x - w / 2, y - w / 2 + dy, w, w, color, w * .29);
+    face(size * 1.05, -size * .05, '#512C23A0');
+    face(size, 0, IVORY);
+    face(size * .84, 0, INSET[c]);
+    face(size * .76, size * .025, HEX[c]);
+    const r = size * .29;
+    polygon(g, x, y - size * .045, r, STAMPS[c], INSET[c]);
+    polygon(g, x, y, r, STAMPS[c], IVORY);
+    if (c === Sand.Orange) dot(g, x, y, r * .29, INSET[c]);
+}
 
 export class TileArt {
     readonly frames: (SpriteFrame | undefined)[] = [];
+    readonly specials: Partial<Record<Special, SpriteFrame[]>> = {};
     private destroyed = false;
 
     constructor(changed: () => void) {
-        FILE.forEach((name, color) => resources.load('art/blocks/sand-' + name + '/texture', Texture2D, (err, texture) => {
-            if (err || this.destroyed) return;
-            const frame = new SpriteFrame();
-            frame.texture = texture;
-            frame.rect = new Rect(0, 0, texture.width, texture.height);
-            this.frames[color] = frame;
-            changed();
+        const load = (name: string, assign: (texture: Texture2D) => void) =>
+            resources.load('art/blocks/' + name + '/texture', Texture2D, (err, texture) => {
+                if (err || this.destroyed) return;
+                assign(texture);
+                changed();
+            });
+        const frame = (texture: Texture2D, rect: Rect) => {
+            const result = new SpriteFrame();
+            result.texture = texture;
+            result.rect = rect;
+            return result;
+        };
+        FILE.forEach((name, color) => load('sand-' + name, texture => {
+            this.frames[color] = frame(texture, new Rect(0, 0, texture.width, texture.height));
         }));
+        for (const kind of ['row', 'column', 'cross', 'burst', 'rainbow'] as const) {
+            load('special-' + kind, texture => {
+                // Each atlas contains complete transparent pieces in palette order.
+                this.specials[kind] = FILE.map((_, i) => frame(texture,
+                    new Rect(i % 3 * 256, Math.floor(i / 3) * 256, 256, 256)));
+            });
+        }
     }
 
     destroy(): void {
         this.destroyed = true;
-        for (const frame of this.frames) {
-            if (!frame) continue;
-            frame.destroy();
-        }
+        for (const frame of this.frames) frame?.destroy();
+        for (const atlas of Object.values(this.specials)) atlas.forEach(frame => frame.destroy());
     }
 }
 
@@ -36,7 +90,6 @@ interface Piece {
     node: Node;
     sprite: Sprite;
     fallback: Graphics;
-    mark: Graphics;
     color?: Sand;
     special?: Special;
 }
@@ -62,7 +115,7 @@ export class BoardView {
             const fallback = graphics(node, '砂块材质');
             const sprite = item(node, '砂块贴图', 0, 0, this.side, this.side).addComponent(Sprite);
             sprite.sizeMode = Sprite.SizeMode.CUSTOM;
-            return { node, sprite, fallback, mark: graphics(node, '特殊砂块标记') };
+            return { node, sprite, fallback };
         });
         this.overlays = graphics(this.root, '消除与侵染提示');
     }
@@ -83,8 +136,7 @@ export class BoardView {
         });
         if (preview) for (const hit of preview.infections) {
             const [x, y] = this.position(hit.at);
-            dot(this.overlays, x + this.side * .28, y + this.side * .28, this.side * .15, '#FFFCED');
-            dot(this.overlays, x + this.side * .28, y + this.side * .28, this.side * .115, HEX[hit.color]);
+            sandBadge(this.overlays, x + this.side * .25, y + this.side * .25, this.side * .44, hit.color);
         }
     }
 
@@ -109,8 +161,8 @@ export class BoardView {
                 if (hit) {
                     const [sx, sy] = this.position(hit.from);
                     if (t > .64) tile = round.tinted[at];
-                    const r = this.side * (.03 + t * .28);
-                    dot(this.overlays, x + (sx - x) * (.33 - .32 * t), y + (sy - y) * (.33 - .32 * t), r, HEX[hit.color] + 'AF');
+                    if (t < .8) sandBadge(this.overlays, x + (sx - x) * (.5 - .625 * t),
+                        y + (sy - y) * (.5 - .625 * t), this.side * (.31 + .19 * t), hit.color);
                 }
             }
             if (round && (cue.kind === 'crumble' || cue.kind === 'sand') && round.resolution.removed.includes(at)) {
@@ -127,6 +179,11 @@ export class BoardView {
             if (cue.kind === 'shuffle') scale = .65 + .35 * ease(t);
             this.piece(at, tile, x, y, scale);
         });
+        if (round && cue.kind === 'crumble') for (const at of round.resolution.removed) {
+            const tile = round.before[at];
+            if (tile.special === 'row' || tile.special === 'cross') this.sweep(at, 'row', tile.color, t);
+            if (tile.special === 'column' || tile.special === 'cross') this.sweep(at, 'column', tile.color, t);
+        }
     }
 
     private piece(at: number, tile: Tile, x: number, y: number, scale: number): void {
@@ -135,25 +192,22 @@ export class BoardView {
         if (!scale) return;
         piece.node.setPosition(x, y);
         piece.node.setScale(scale, scale, 1);
-        const frame = this.art.frames[tile.color];
+        const frame = tile.special ? this.art.specials[tile.special]?.[tile.color] : this.art.frames[tile.color];
+        piece.sprite.node.active = !!frame;
+        piece.fallback.node.active = !frame;
         if (frame) {
             if (piece.sprite.spriteFrame !== frame) piece.sprite.spriteFrame = frame;
-            piece.fallback.node.active = false;
-            piece.sprite.node.active = true;
-        } else {
-            piece.sprite.node.active = false;
-            piece.fallback.node.active = true;
-            if (piece.color !== tile.color) {
-                piece.fallback.clear();
+        } else if (piece.color !== tile.color || piece.special !== tile.special) {
+            const g = piece.fallback;
+            g.clear();
+            if (tile.special) this.special(g, tile.color, tile.special);
+            else {
                 const size = this.side * .86;
-                rect(piece.fallback, -size / 2, -size / 2, size, size, HEX[tile.color], size * .23);
-                dot(piece.fallback, 0, 0, size * (.14 + tile.color * .014), '#FFF6CEB0');
+                rect(g, -size / 2, -size / 2, size, size, HEX[tile.color], size * .23);
+                polygon(g, 0, 0, size * .2, STAMPS[tile.color], IVORY);
             }
-        }
-        piece.color = tile.color;
-        if (piece.special !== tile.special) {
+            piece.color = tile.color;
             piece.special = tile.special;
-            this.special(piece.mark, tile.special);
         }
     }
 
@@ -165,21 +219,51 @@ export class BoardView {
         this.overlays.stroke();
     }
 
-    private special(g: Graphics, kind?: Special): void {
-        g.clear();
-        if (!kind) return;
-        const r = this.side * .22;
-        dot(g, 0, 0, r + 4, '#4C352A');
-        dot(g, 0, 0, r, '#FFF7DC');
-        if (kind === 'rainbow') {
-            HEX.forEach((color, i) => dot(g, Math.cos(i * Math.PI / 3) * r * .62, Math.sin(i * Math.PI / 3) * r * .62, r * .27, color));
-            return;
+    private sweep(at: number, kind: 'row' | 'column', c: Sand, t: number): void {
+        const [x, y] = this.position(at);
+        const row = kind === 'row', s = this.side;
+        const start = row ? x : y;
+        const edge = (row ? this.columns : this.rows) * s / 2;
+        const head = ease(Math.min(1, t * 1.45));
+        const tail = ease(Math.max(0, t * 2 - 1));
+        const lo = start - (edge + start) * head;
+        const hi = start + (edge - start) * head;
+        if (hi - lo < 1 || tail === 1) return;
+        const band = (width: number, color: string) => {
+            const w = s * width * (1 - tail);
+            if (row) rect(this.overlays, lo, y - w / 2, hi - lo, w, color, w / 2);
+            else rect(this.overlays, x - w / 2, lo, w, hi - lo, color, w / 2);
+        };
+        band(.48, HEX[c] + '87');
+        band(.23, '#FFDA83CE');
+        band(.10, IVORY);
+        for (const end of [lo, hi]) polygon(this.overlays, row ? end : x, row ? y : end,
+            s * .22 * (1 - tail), rays(4,.33), IVORY);
+    }
+
+    private special(g: Graphics, c: Sand, kind: Special): void {
+        const s = this.side;
+        const rocket = (vertical: boolean) => {
+            const shape = [-.46,0,-.24,.2,.24,.2,.46,0,.24,-.2,-.24,-.2];
+            if (vertical) for (let i = 0; i < shape.length; i += 2) {
+                [shape[i],shape[i+1]] = [shape[i+1],shape[i]];
+            }
+            polygon(g, 0, -s*.04, s, shape, INSET[c]);
+            polygon(g, 0, 0, s, shape, HEX[c]);
+            for (const offset of [-.25,.19]) {
+                if (vertical) rect(g,-s*.21,s*offset,s*.42,s*.06,IVORY,2);
+                else rect(g,s*offset,-s*.21,s*.06,s*.42,IVORY,2);
+            }
+        };
+        if (kind === 'row' || kind === 'cross') rocket(false);
+        if (kind === 'column' || kind === 'cross') rocket(true);
+        if (kind === 'burst') {
+            rect(g,-s*.06,s*.19,s*.12,s*.2,IVORY,3);
+            polygon(g,s*.06,s*.37,s*.1,rays(6,.42),'#FFD96D');
+            dot(g,0,-s*.09,s*.34,HEX[c]);
+        } else if (kind === 'rainbow') {
+            dot(g,0,0,s*.42,HEX[c]);
+            HEX.forEach((color,i) => dot(g,(i-2.5)*s*.094,(i-2.5)*s*.065,s*.115,color));
         }
-        const horizontal = kind !== 'column';
-        const vertical = kind !== 'row';
-        g.fillColor = new Color(130, 81, 48);
-        if (horizontal) g.roundRect(-r * .65, -2, r * 1.3, 4, 2);
-        if (vertical) g.roundRect(-2, -r * .65, 4, r * 1.3, 2);
-        g.fill();
     }
 }

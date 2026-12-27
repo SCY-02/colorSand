@@ -1,10 +1,23 @@
 export interface Insets { top: number; right: number; bottom: number; left: number }
 export const NO_INSETS: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
-export const DESIGN = { width: 750, height: 1624 } as const;
+export const DESIGN = { width: 750, height: 1460 } as const;
 export const GAME_LAYOUT = {
-    width: 660, boardY: 287, paintingWidth: 615, paintingHeight: 410, paintingY: -378,
-    jarY: -97, jarPitch: 108,
+    width: 690, boardY: 230, paintingWidth: 420, paintingHeight: 280, paintingY: -412,
+    jarY: -182, jarPitch: 112,
 } as const;
+
+export function workshopLayout(height: number, daily = false) {
+    const extra = Math.min(144, Math.max(0, height - DESIGN.height));
+    const paintingHeight = GAME_LAYOUT.paintingHeight + extra * .9 - (daily ? 32 : 0);
+    return {
+        offset: extra / 2,
+        paintingHeight,
+        paintingWidth: paintingHeight * 1.5,
+        paintingY: GAME_LAYOUT.paintingY + (daily ? 16 : 0),
+        boardY: GAME_LAYOUT.boardY + extra / 2,
+        jarY: GAME_LAYOUT.jarY + extra / 2,
+    };
+}
 
 export function fit(width: number, height: number, insets: Insets) {
     const w = Math.max(1, width - insets.left - insets.right);

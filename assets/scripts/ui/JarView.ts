@@ -19,7 +19,8 @@ export class JarView {
         this.g = graphics(parent, '玻璃暂存罐', x, GAME_LAYOUT.jarY, 94, 100);
         surface(this.g.node, 'bottles/atelier-glass', 92, 113).setPosition(0, 5);
         this.amount = label(this.g.node, '0', 0, -10, 25, 73);
-        this.status = label(this.g.node, NAMES[color], 0, -57, 19, 96);
+        this.amount.isBold = true;
+        this.status = label(this.g.node, NAMES[color], 0, -52, 21, 100);
         this.draw();
     }
 
@@ -30,7 +31,9 @@ export class JarView {
         }
         this.target = level(amount);
         this.amount.string = String(amount);
-        this.status.string = NAMES[this.color] + ' · ' + status;
+        const suffix = { '需': '待填', '满': '已满', '锁': '锁定', '存': '暂存' };
+        this.status.string = NAMES[this.color] + '·' + suffix[status];
+        this.status.isBold = status === '需';
     }
 
     step(dt: number): void {
@@ -50,7 +53,7 @@ export class JarView {
                 dot(g, -27 + k * 19 % 56, -32 + (k * 37 % 91) / 91 * this.shown, 1, '#FFF7DE90');
             }
         }
-        dot(g, 25, 18, 6, HEX[this.color]);
+        rect(g, -26, 10, 52, 9, HEX[this.color], 4);
         this.status.color = tint(this.state === '需' ? '#397054' : '#624B3B');
     }
 }

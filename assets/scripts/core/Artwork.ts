@@ -1,7 +1,7 @@
 import { Region, Shape } from './Levels';
 import { HEX } from './Palette';
 import { Random } from './Random';
-import { CatCanvas } from './CatCanvas';
+import { SeasonCanvas } from './SeasonCanvas';
 
 export const ART_WIDTH = 240;
 export const ART_HEIGHT = 160;
@@ -87,7 +87,7 @@ const CREAM = [251, 235, 203];
 const INK = [109, 72, 54];
 
 export class Artwork {
-    readonly detailed?: CatCanvas;
+    readonly detailed?: SeasonCanvas;
     readonly mask = new Uint8Array(W * H);
     readonly sand = new Uint8Array(W * H);
     readonly pixels = new Uint8Array(W * H * 4);
@@ -104,7 +104,7 @@ export class Artwork {
     private readonly limit: number[];
 
     constructor(readonly regions: readonly Region[]) {
-        this.detailed = CatCanvas.forRegions(regions, W, H);
+        this.detailed = SeasonCanvas.forRegions(regions, W, H);
         this.order = regions.map(() => []);
         this.entries = regions.map(() => []);
         this.active = regions.map(() => new Uint32Array(MAX_ACTIVE_PER_REGION));

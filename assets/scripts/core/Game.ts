@@ -4,6 +4,12 @@ import { Level, Tools } from './Levels';
 import { Sand } from './Palette';
 import { Random } from './Random';
 
+interface Chase {
+    target: Sand;
+    streak: number;
+    points: number;
+}
+
 export enum Phase {
     Init = '初始化', Ready = '等待操作', Swap = '交换动画', Match = '匹配检测', Infection = '侵染动画',
     Crumble = '消除动画', Sand = '砂粒结算', Gravity = '重力下落', Refill = '补充方块', Chain = '连锁检测',
@@ -20,6 +26,7 @@ export interface Round {
 }
 export interface Turn { initial: Grid; moved: Grid; valid: boolean; rounds: Round[]; shuffled: boolean }
 export interface GameSnapshot {
+    chase?: Chase;
     grid: Tile[];
     steps: number;
     random: number;
@@ -30,6 +37,7 @@ export interface GameSnapshot {
 }
 
 export class Game {
+    chase?: Chase;
     readonly board: Board;
     readonly random: Random;
     ledger: Ledger;
@@ -51,10 +59,28 @@ export class Game {
         this.steps = level.steps;
         this.tools = { ...level.tools };
         this.phase = Phase.Ready;
+        if (level.daily) this.chase = { target: this.nextTarget(), streak: 0, points: 0 };
+    }
+
+    // Pick a reachable first-wave color without consuming the refill RNG.
+    private nextTarget(previous?: Sand): Sand {
+        const colors = new Set<Sand>();
+        for (const move of this.board.legal(this.grid)) {
+            this.preview(move)!.units.forEach((count, color) => {
+                if (count) colors.add(color);
+            });
+        }
+        if (colors.size > 1 && previous !== undefined) colors.delete(previous);
+        return [...colors][this.random.state % colors.size];
+    }
+
+    get dailyScore(): number {
+        if (!this.chase) return 0;
+        return this.chase.points + (this.ledger.complete ? this.steps * 50 : 0);
     }
 
     snapshot(): GameSnapshot {
-        return { grid: this.grid.map(tile => ({ ...tile })), steps: this.steps, random: this.random.state,
+        return { chase: this.chase && { ...this.chase }, grid: this.grid.map(tile => ({ ...tile })), steps: this.steps, random: this.random.state,
             ledger: this.ledger.snapshot(), tools: { ...this.tools }, chain: this.chain, shuffles: this.shuffles };
     }
 
@@ -75,6 +101,13 @@ export class Game {
         this.history = this.snapshot();
         this.steps--;
         this.resolve(turn, resolution);
+        if (this.chase) {
+            const hit = resolution.units[this.chase.target] > 0;
+            this.chase.streak = hit ? this.chase.streak + 1 : 0;
+            this.chase.points += Math.min(3, this.chase.streak) * 100;
+            if (hit && this.chase.streak % 3 === 0) this.tools.paint++;
+            if (!this.ledger.complete && this.steps > 0) this.chase.target = this.nextTarget(this.chase.target);
+        }
         return turn;
     }
 
@@ -89,6 +122,7 @@ export class Game {
         moved[at] = { color };
         const turn: Turn = { initial: this.grid, moved, valid: true, rounds: [], shuffled: false };
         this.resolve(turn, this.board.resolve(moved));
+        if (this.chase && !this.ledger.complete) this.chase.target = this.nextTarget();
         return turn;
     }
 
@@ -97,6 +131,7 @@ export class Game {
         this.history = this.snapshot();
         this.spend('shuffle');
         this.grid = this.board.shuffle(this.grid, this.random);
+        if (this.chase) this.chase.target = this.nextTarget();
         this.chain = 0;
         return true;
     }
@@ -117,6 +152,7 @@ export class Game {
         this.spend('undo');
         this.chain = snap.chain;
         this.shuffles = snap.shuffles;
+        this.chase = snap.chase;
         this.history = undefined;
         this.phase = Phase.Ready;
         return true;
@@ -140,6 +176,7 @@ export class Game {
         let score = -Infinity;
         for (const move of this.board.legal(this.grid)) {
             const result = this.preview(move)!;
+            if (this.chase && !result.units[this.chase.target]) continue;
             const value = result.units.reduce((sum, n, color) => sum + n * (0.12 + weights[color]), 0) +
                 result.infections.reduce((sum, infection) => sum + weights[infection.color] * 0.34, 0) + result.creations.length * 2;
             if (value > score) {

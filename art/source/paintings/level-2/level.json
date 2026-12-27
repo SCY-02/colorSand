@@ -1,7 +1,7 @@
 {
   "id": 2,
-  "name": "蓝天与云朵",
-  "tip": "消除蓝砂填天空，消除黄砂点亮云朵。",
+  "name": "春燕过桥",
+  "tip": "同色砂块拼成田字，合成十字砂块，消除时横竖齐清。",
   "steps": 23,
   "weights": [
     3,
@@ -12,7 +12,7 @@
   "rows": 7,
   "seed": 43591,
   "infection": false,
-  "specials": false,
+  "specials": true,
   "tools": {
     "undo": 3,
     "hint": 12,
@@ -27,7 +27,7 @@
       "units": 12,
       "stage": 0,
       "maskId": 1,
-      "area": 706867
+      "area": 181093
     },
     {
       "id": "clouds",
@@ -36,7 +36,7 @@
       "units": 6,
       "stage": 0,
       "maskId": 2,
-      "area": 79565
+      "area": 34448
     }
   ],
   "width": 1024,

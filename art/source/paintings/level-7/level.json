@@ -1,6 +1,6 @@
 {
   "id": 7,
-  "name": "彩虹花园",
+  "name": "丰收花园",
   "tip": "先完成天空与太阳，再为花园添上绿叶和花瓣。",
   "steps": 28,
   "weights": [
@@ -30,7 +30,7 @@
       "units": 9,
       "stage": 0,
       "maskId": 1,
-      "area": 386981
+      "area": 83033
     },
     {
       "id": "sun",
@@ -39,7 +39,7 @@
       "units": 6,
       "stage": 0,
       "maskId": 2,
-      "area": 21470
+      "area": 9609
     },
     {
       "id": "ground",
@@ -48,7 +48,7 @@
       "units": 9,
       "stage": 1,
       "maskId": 3,
-      "area": 299072
+      "area": 104899
     },
     {
       "id": "flowers",
@@ -57,7 +57,7 @@
       "units": 9,
       "stage": 1,
       "maskId": 4,
-      "area": 22684
+      "area": 200924
     },
     {
       "id": "butterfly",
@@ -66,7 +66,7 @@
       "units": 6,
       "stage": 2,
       "maskId": 5,
-      "area": 33758
+      "area": 47801
     }
   ],
   "width": 1024,

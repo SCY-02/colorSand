@@ -83,8 +83,16 @@ def write(name, samples, peak, attack=.016, tail=.070):
         file.writeframes(array('h',(round(s*gain*32767) for s in shaped)).tobytes())
 
 
-def dust(name, source, factor, duration, peak, attack, tail):
-    write(name, stretch(source,factor,duration),peak,attack,tail)
+def layer(*parts):
+    """Overlap edits of the original game clips with short click-free edges."""
+    length = max(round(delay*RATE) + len(clip) for delay, clip, gain in parts)
+    result = [0.] * length
+    for delay, clip, gain in parts:
+        start = round(delay*RATE)
+        for i, sample in enumerate(clip):
+            fade = min(1, i/(RATE*.006), (len(clip)-1-i)/(RATE*.032))
+            result[start+i] += sample * gain * fade
+    return result
 
 
 for name, tones, factor, duration, peak in (
@@ -94,19 +102,60 @@ for name, tones, factor, duration, peak in (
     original = read(name)
     for tone in tones:
         original = notch(notch(original,tone,.82),tone*2.01,.88)
-    write(name,stretch(band(original,160,1350),factor,duration),peak,.019,.087)
+    write(name,stretch(band(original,160,1550),factor,duration),peak,.012,.073)
 
-crumb = lowpass(grit('crumble',(220,165)),1650)
-sand = lowpass(grit('sand',(294,)),1900)
-release = lowpass(grit('release',(440,523,659)),1650)
-dust('crumble',crumb,1.40,.28,.24,.036,.148)
-dust('chain',crumb,1.54,.28,.21,.045,.17)
-dust('sand',sand,2.02,.56,.25,.095,.22)
-dust('release',release,1.61,.50,.20,.080,.22)
-impact = stretch(band(crumb,410,1050),1.21,.20)
-write('land',impact,.16,.038,.13)
+# Use the sustained middle of the original ceramic cue. Discard the hard
+# transient and the entire percussion layer on matches and cascades.
+ceramic = lowpass(lowpass(read('region'), 950), 1100)
+for name, speed in [('crumble',1.52), ('chain',1.37), ('chain2',1.24),
+                    ('chain3',1.14)]:
+    length = .29
+    write(name, stretch(ceramic[int(.036*RATE):], speed, length), .145, .068, length*.65)
+
+# Crossfade short pieces of the quiet tail to make a continuous brush sound.
+grain = lowpass(grit('sand',(294,)), 1650)[int(.108*RATE):]
+
+
+# Special tiles reuse the quiet body of the ceramic and brushed sand takes.
+# Normalize layers separately, so the sand detail survives on phone speakers.
+def soft_part(source, speed, length, fade_in, fade_out):
+    clip = stretch(source, speed, length)
+    peak = max(max(map(abs,clip)), .00001)
+    return [x/peak * (.5-.5*cos(pi*min(1,i/(RATE*fade_in),(len(clip)-1-i)/(RATE*fade_out))))
+            for i,x in enumerate(clip)]
+
+
+def ring(speed):
+    return soft_part(ceramic[int(.044*RATE):],speed,.34,.048,.23)
+
+
+def swish(speed):
+    return soft_part(grain,speed,.32,.10,.16)
+
+
+def accent(name, *parts):
+    mix = lowpass(layer(*parts), 1850)
+    write(name, mix, .155, .038, .105)
+
+
+accent('special', (0,ring(1.48),.82), (.097,ring(1.17),.65))
+accent('clear-row', (0,swish(1.24),1), (.045,ring(1.42),.57), (.088,swish(1.08),.6))
+accent('clear-column', (0,ring(1.14),.74), (.055,swish(1.56),.84), (.104,ring(1.72),.73))
+accent('clear-cross', (0,swish(1.35),.72), (0,ring(1.55),.86), (.08,ring(1.04),.72),
+       (.134,swish(1.13),.52))
+accent('clear-burst', (0,ring(2.05),1), (.028,swish(1.91),.66), (.096,ring(1.73),.4))
+accent('clear-rainbow', (0,ring(1.57),.83), (.064,ring(1.32),.72), (.14,ring(1.06),.61),
+       (.196,swish(1.54),.35))
+
+for name, speed, peak in [('sand',1.51,.083), ('release',1.24,.104), ('land',1.8,.055)]:
+    brush = stretch(grain,speed,.31)
+    soft = layer((0,brush[::-1],1),(.24,brush,.85))
+    write(name,soft,peak,.19,.23)
 
 for name, factor, duration, cutoff, peak in (
-    ('infection',1.53,.20,1080,.17), ('region',1.47,.51,1260,.22), ('win',1.44,.92,1420,.27),
+    ('infection',1.36,.23,1170,.18), ('region',1.32,.57,1530,.26), ('win',1.31,1.13,1660,.32),
 ):
-    write(name,stretch(lowpass(read(name),cutoff),factor,duration),peak,.045,.20)
+    main = stretch(lowpass(read(name),cutoff),factor,duration)
+    if name == 'win':
+        main = layer((0,main,1),(.083,lowpass(main,950),.17),(.162,lowpass(main,720),.09))
+    write(name,main,peak*.82,.055,.18)
