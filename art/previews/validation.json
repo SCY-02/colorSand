@@ -10,9 +10,69 @@
     "covered": 387928
   },
   {
+    "level": 11,
+    "regions": 3,
+    "covered": 406993
+  },
+  {
+    "level": 12,
+    "regions": 3,
+    "covered": 540040
+  },
+  {
+    "level": 13,
+    "regions": 3,
+    "covered": 396447
+  },
+  {
+    "level": 14,
+    "regions": 3,
+    "covered": 485541
+  },
+  {
+    "level": 15,
+    "regions": 3,
+    "covered": 344611
+  },
+  {
+    "level": 16,
+    "regions": 3,
+    "covered": 520689
+  },
+  {
+    "level": 17,
+    "regions": 3,
+    "covered": 318596
+  },
+  {
+    "level": 18,
+    "regions": 3,
+    "covered": 374877
+  },
+  {
+    "level": 19,
+    "regions": 3,
+    "covered": 507327
+  },
+  {
     "level": 2,
     "regions": 2,
     "covered": 215541
+  },
+  {
+    "level": 20,
+    "regions": 4,
+    "covered": 684170
+  },
+  {
+    "level": 21,
+    "regions": 3,
+    "covered": 405576
+  },
+  {
+    "level": 22,
+    "regions": 4,
+    "covered": 496490
   },
   {
     "level": 3,

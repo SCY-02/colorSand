@@ -42,7 +42,6 @@ def timber(size, color, margin, radius, opening=0):
     return image
 
 
-save(timber((1024,1024),(163,112,67),3,49,43),'boards/atelier-frame')
 save(timber((512,192),(214,167,108),2,43),'buttons/atelier-oak')
 save(timber((512,192),(49,93,74),2,43),'buttons/atelier-sage')
 
@@ -81,7 +80,6 @@ for name in ('undo','hint','paint','shuffle'):
     save(icon,'icons/'+name)
 
 for source, dest, size in (
-    ('backgrounds/atelier-v2.png','backgrounds/atelier',(1080,2400)),
     ('decorations/cover-v2.png','paintings/atelier-cover',(1024,768)),
 ):
     if (ART/source).exists():

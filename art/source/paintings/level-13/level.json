@@ -1,0 +1,61 @@
+{
+  "id": 13,
+  "name": "惊蛰·叶醒",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 62720,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-13",
+      "maskId": 1,
+      "area": 250491
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-13",
+      "maskId": 2,
+      "area": 114012
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-13",
+      "maskId": 3,
+      "area": 31944
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

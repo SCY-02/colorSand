@@ -1,0 +1,5 @@
+# 压模彩砂
+
+内置 image_gen 生成透明母版 art/source/blocks/sand-mold.png。由 tools/molded_sand.py 组合原有六种辨色图案，输出棋盘贴图和动画采样。
+
+A single beautifully sculpted neutral warm ivory kinetic sand block for a premium miniature sand art match three mobile game. Transparent background, square image. Perfectly aligned square with gently rounded corners, nearly fills image with 5 percent clear margins, seen from directly above with just a hint of visible bottom sidewall, no rotation, no perspective distortion. Looks like a real tightly packed sand cake just lifted out of a square mold. A plump softly beveled compressed rim transitioning to a broad gently domed flat matte surface, thousands of crisp tiny tactile sand grains, fine pinholes, sparse little clusters of coarse grains, crumbly darker bottom edge. Clear dimensional shading from upper left, bright top and left bevels, natural shadow on right and bottom. Distinct thickness. Entirely monochrome light beige. No markings, no motif, no design embossed, no dots pattern, no shiny or plastic surfaces, no border frame, no loose objects or surrounding sand, no background. Isolated single game asset.

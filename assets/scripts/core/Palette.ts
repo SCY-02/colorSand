@@ -5,6 +5,12 @@ export enum Sand {
 export const COLORS = [Sand.Red, Sand.Yellow, Sand.Blue, Sand.Green, Sand.Orange, Sand.Purple] as const;
 export const NAMES = ['红', '黄', '蓝', '绿', '橙', '紫'];
 export const HEX = ['#F06464', '#FFD34E', '#529FE9', '#65C685', '#FF984D', '#AC83DF'];
+// Bottle pigments are display colours only. They never spawn on the board.
+export const RECIPES = {
+    cyan: { first: Sand.Blue, second: Sand.Green, name: '青', hex: '#22C2C2', particle: 6 },
+    lime: { first: Sand.Yellow, second: Sand.Green, name: '嫩绿', hex: '#A8D94B', particle: 7 },
+} as const;
+export type Recipe = keyof typeof RECIPES;
 export const INFECT_PRIORITY: readonly Sand[] = COLORS;
 export const MIX_TABLE: readonly (readonly [Sand, Sand, Sand])[] = [
     [Sand.Red, Sand.Yellow, Sand.Orange],

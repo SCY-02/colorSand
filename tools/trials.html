@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>彩砂物语 · 渐变与调色试玩</title>
+<style>
+@font-face{font-family:KuaiLe;src:url(data:font/ttf;base64,/*FONT*/) format("truetype");font-display:swap}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#e5f1e8;color:#583d29;font:16px/1.25 KuaiLe,"Yuanti SC","YouYuan",system-ui,sans-serif;font-synthesis:none}
+main{margin:auto;width:min(100%,470px,57dvh);min-height:100dvh;padding:12px;box-shadow:0 0 36px #28534618;container-type:inline-size;text-align:center;
+background:
+radial-gradient(ellipse 85% 13% at 19% 105%,#f5ddb4 99%,transparent 100%),
+radial-gradient(ellipse 120% 28% at 90% 104%,#fbebcc 99%,transparent 100%),
+radial-gradient(ellipse 150% 55% at 21% 100%,#fff7e6 99.7%,transparent 100%),
+radial-gradient(ellipse 155% 79% at 92% 100%,#f6f8e9 99.7%,transparent 100%),
+radial-gradient(ellipse 155% 85% at 16% 100%,#e8f6eb 99.7%,transparent 100%),
+radial-gradient(circle at 27% 13%,#fff3cc 7%,transparent 7.2%),#d2ede7}
+button{--rim:#b47b47;--edge:#f5c983;font:inherit;font-weight:800;letter-spacing:.045em;cursor:pointer;border:2px solid var(--edge);padding:.57em .85em;border-radius:1.45em;background:linear-gradient(#fffbeb,#ffedca);color:inherit;box-shadow:inset 0 2px #fff9de,0 3px var(--rim),0 6px 9px #69401425;transition:transform .1s}
+button:active:enabled{transform:translateY(2px);box-shadow:inset 0 2px #fff9de,0 1px var(--rim)}
+button:disabled{opacity:.65}button.green{--rim:#175942;--edge:#65c49b;background:linear-gradient(#309678,#20765c);color:#fffced;text-shadow:0 1px #15523e}
+h1{margin:1cqw auto 2cqw;width:72%}h1 img{display:block;width:100%;filter:drop-shadow(0 3px 2px #99542328)}
+p{margin:1cqw 0 4cqw;font-size:3.6cqw;font-weight:600;letter-spacing:.05em}
+#cards{display:grid;grid-template-columns:1fr 1fr;gap:4cqw 3cqw}
+#cards .blend{grid-column:1/-1;padding:2.5cqw;text-shadow:none}
+#cards .blend small{color:#fff7d7}
+#cards button{border-radius:5cqw;padding:1.6cqw 1.6cqw 2.6cqw;font-size:4.7cqw;text-shadow:0 1px #fff}
+#cards canvas{width:100%;border-radius:2.6cqw;display:block;margin-bottom:2cqw}
+small{display:block;color:#34725c;font-weight:500;font-size:3.35cqw;margin-top:.7cqw}
+header,nav{display:flex;justify-content:space-between;align-items:center;font-size:3.7cqw;gap:1.2cqw}
+header b{font-size:5.3cqw;color:#1d684f}nav button{flex:1;padding:.7em .15em}
+#goals{font-size:3.8cqw;margin:2.6cqw 0;min-height:5cqw}
+#board,#painting{display:block;border:1.6cqw solid #fae6be;box-shadow:0 0 0 2px #fffef4,0 5px #ceab78,0 7px 8px #453c2520;border-radius:4cqw;touch-action:none}
+#board{width:91%;margin:auto;background:#52766f;border:2cqw solid #b8dcd0;border-radius:5.6cqw;box-shadow:0 0 0 2px #fffef4,0 5px #759d92,0 7px 8px #453c2520,inset 0 3px #385c57}
+#painting{width:77%;margin:2.6cqw auto 3.3cqw;transition:width .45s}
+#action{font-size:3.7cqw;margin-top:2.8cqw;width:98%;padding:.55em .2em}
+#action:disabled{border-color:transparent;background:none;color:#69492a;text-shadow:none;box-shadow:none;opacity:1;cursor:default}
+#fx{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+#help{font-size:3.55cqw;margin:2cqw 0 0;color:#6e4b30;min-height:5cqw}
+.done #board{display:none}.done #painting{width:100%;margin:10cqw auto}
+</style>
+<main>
+<section id="menu"><h1><img src="data:image/png;base64,/*TITLE*/" alt="彩砂物语"></h1><p>六幅同色渐变小品 · 一场双砂调色挑战</p><div id="cards"></div></section>
+<section id="play" hidden>
+<header><button id="back">换玩法</button><b id="title"></b><span id="steps"></span></header>
+<div id="goals"></div>
+<canvas id="board" width="700" height="700"></canvas>
+<button id="action" class="green"></button>
+<canvas id="painting" width="480" height="320"></canvas>
+<nav><button id="undo">撤销</button><button id="hint">提示</button><button id="restart">重玩</button><button class="green" id="next">下一幅</button></nav>
+<div id="help"></div>
+</section></main><canvas id="fx"></canvas>
+<script>
+const modules={/*MODULES*/},cache={'./SeasonData':{PAINTINGS:/*PICTURES*/}};
+function require(k){if(!cache[k])modules[k](cache[k]={},require);return cache[k]}
+const {Game,Phase}=require('./Game'),{TRIALS}=require('./Levels'),{Artwork}=require('./Artwork'),{HEX,NAMES,RECIPES}=require('./Palette');
+const $=id=>document.getElementById(id), pics=/*TEXTURES*/;
+for(const [key,url] of Object.entries(pics)){const img=new Image();img.src=url;pics[key]=img}
+const fields=['三消与方向侵染','混色与防染膜','蓝砂管道与分流','藤蔓与二次传播','光带与彩虹砂','分层绘画与解锁'];
+const captions=['同一对砂块反向交换，渗色方向也会改变','保护色免受侵染，切换不耗步','蓝砂流向选中区，填满后自动转向','藤蔓阻挡侵染，贴着它消除可破藤','在亮行拼出普通三连，虹球可与邻格交换','先填背景，再织围巾，最后唤醒橘猫'];
+const board=$('board'),ctx=board.getContext('2d'),fx=$('fx'),f=fx.getContext('2d');
+let g,art,index,session=0,selected=-1,drag,choice,busy=false;
+function paint(canvas,bytes){canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer),480,320),0,0)}
+TRIALS.forEach((l,i)=>{
+    const button=document.createElement('button'),canvas=document.createElement('canvas');
+    if(l.trial==='blend'){
+        button.className='green blend';
+        button.innerHTML='春日调色坊<small>蓝＋绿调青　黄＋绿调嫩绿</small>';
+        button.onclick=()=>start(i);$('cards').append(button);return;
+    }
+    canvas.width=480;canvas.height=320;paint(canvas,new Artwork(l.regions).detailed.color);
+    const caption=document.createElement('small');caption.textContent=fields[i];
+    button.append(canvas,l.name,caption);button.onclick=()=>start(i);$('cards').append(button);
+});
+function start(i){
+    session++;index=i;g=new Game(TRIALS[i]);art=new Artwork(g.level.regions);
+    $('menu').hidden=true;$('play').hidden=false;$('title').textContent=g.level.name;
+    fx.width=innerWidth;fx.height=innerHeight;
+    busy=false;drag=null;selected=-1;choice=null;refresh();
+}
+function draw(grid,preview,removed=[],progress=0,field=g.field){
+    ctx.clearRect(0,0,700,700);
+    for(let i=0;i<49;i++){
+        const tile=grid[i],c=tile.color,x=i%7*100,y=Math.floor(i/7)*100;
+        const special=tile.special, img=pics[special?'special-'+special:Object.keys(pics)[c]];
+        const pad=removed.includes(i)?progress*49:0;
+        ctx.fillStyle='#41635c';ctx.beginPath();ctx.roundRect(x+2,y+2,96,96,17);ctx.fill();
+        if(img.complete)ctx.drawImage(img,special?c%3*256:0,special?Math.floor(c/3)*256:0,256,256,x+pad,y+pad,100-2*pad,100-2*pad);
+        const lit=field.light===Math.floor(i/7),guard=field.guard===c;
+        const hit=preview?.infections.find(h=>h.at===i);
+        if(lit){ctx.fillStyle='#FFF49350';ctx.fillRect(x,y,100,100)}
+        if(guard||lit||selected===i||choice?.a===i||choice?.b===i||preview?.removed.includes(i)){
+            ctx.lineWidth=6;ctx.strokeStyle=selected===i||choice?.a===i||choice?.b===i?'white':guard?'#98ffef':'#fff39c';
+            ctx.beginPath();ctx.roundRect(x+5,y+5,90,90,18);ctx.stroke();
+        }
+        if(field.vines.includes(i)){
+            ctx.strokeStyle='#365b2a';ctx.lineWidth=10;
+            for(const z of [-1,1]){ctx.beginPath();ctx.moveTo(x+5,y+50+z*23);ctx.lineTo(x+95,y+50-z*23);ctx.stroke()}
+            ctx.fillStyle='#b2ee74';ctx.beginPath();ctx.ellipse(x+67,y+32,18,9,-.6,0,7);ctx.fill();
+        }
+        if(hit){ctx.fillStyle=HEX[hit.color];ctx.strokeStyle='#fff9da';ctx.lineWidth=5;ctx.beginPath();ctx.roundRect(x+53,y+4,42,42,13);ctx.fill();ctx.stroke()}
+        if(tile.charge&&!special){ctx.fillStyle='white';ctx.fillRect(x+17,y+77,tile.charge*22,6)}
+    }
+    if(choice){
+        const {a,b}=choice;
+        const x=(a%7+b%7+1)*50,y=(Math.floor(a/7)+Math.floor(b/7)+1)*50;
+        ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(Math.floor(b/7)-Math.floor(a/7),b%7-a%7));
+        ctx.fillStyle='#fffce2';ctx.strokeStyle='#6a4529';ctx.lineWidth=4;
+        ctx.beginPath();for(const p of [[-23,-7],[0,-7],[0,-19],[26,0],[0,19],[0,7],[-23,7]])ctx.lineTo(...p);
+        ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+    }
+}
+function display(state){
+    const l=g.level,layer=l.trial==='layers'?(state.stage+1)*2:Infinity;
+    paint($('painting'),art.detailed.render(art.sand,true,layer));
+    if(l.trial==='pipe'&&!state.stage){
+        const pen=$('painting').getContext('2d');
+        const outlet=state.filled[g.choice]===l.regions[g.choice].units?1-g.choice:g.choice;
+        pen.lineCap='round';pen.lineJoin='round';
+        for(const side of [-1,1]){
+            const end=240+side*144,active=side===(outlet?1:-1);
+            for(const [width,color] of [[25,'#764723'],[20,'#e9bf76'],[13,active?'#2879b0':'#785a3d'],[6,active?'#88e6ff':'#b0916a']]){
+                pen.beginPath();pen.moveTo(240,15);pen.lineTo(end,15);pen.lineTo(end,32);
+                pen.lineWidth=width;pen.strokeStyle=color;pen.stroke();
+            }
+        }
+        pen.fillStyle='#ffdf8a';pen.strokeStyle='#814825';pen.lineWidth=3;
+        pen.beginPath();pen.arc(240,16,15,0,7);pen.fill();pen.stroke();
+        pen.beginPath();pen.moveTo(240,16);pen.lineTo(240+(outlet?9:-9),16);pen.stroke();
+    }
+    $('goals').textContent=l.regions.flatMap((r,i)=>r.stage===state.stage&&state.filled[i]<r.units?
+        [(r.recipe?RECIPES[r.recipe].name+'砂':l.trial==='pipe'?['蓝·天空','蓝·湖面','黄·太阳','橙·木屋'][i]:NAMES[r.color]+'砂')+' × '+(r.units-state.filled[i])]:[]).join('　')||'画作完成';
+    if(l.trial==='blend'&&!state.stage){
+        const pen=$('painting').getContext('2d');
+        [RECIPES.cyan,RECIPES.lime].forEach((recipe,i)=>{
+            const x=i?328:152;
+            pen.beginPath();pen.roundRect(x-79,3,158,42,21);
+            pen.fillStyle='#fff9ec';pen.fill();
+            pen.lineWidth=4;pen.strokeStyle=i===g.choice?'#206952':'#b69c78';pen.stroke();
+            pen.fillStyle=recipe.hex;pen.beginPath();pen.arc(x-54,24,12,0,Math.PI*2);pen.fill();
+            pen.fillStyle='#573c2b';pen.font='24px KuaiLe,sans-serif';pen.textAlign='center';
+            pen.fillText(NAMES[recipe.first]+'＋绿',x+15,32);
+        });
+    }
+}
+function refresh(){
+    const ready=g.phase===Phase.Ready;
+    $('play').classList.toggle('done',!ready);
+    $('steps').textContent='余 '+g.steps+' 步';
+    $('action').disabled=!ready||!(g.canSwitchBlend||g.level.trial==='guard'||(g.level.trial==='pipe'&&!g.ledger.state.stage));
+    $('action').textContent=ready?g.trialTip:g.ledger.complete?'作品完成 · '+g.level.name:'步数用完，可以撤销或重玩';
+    const s=g.ledger.state.stored;
+    $('help').textContent=g.level.trial==='blend'?'库存　蓝 '+s[2]+'　绿 '+s[3]+'　黄 '+s[1]+'　红 '+s[0]+'　·　各一份调两份':captions[index];
+    $('undo').disabled=!g.canUndo;$('hint').disabled=!ready;
+    art.reset(g.level.regions.map((r,i)=>g.ledger.state.filled[i]/r.units));
+    display(g.ledger.state);draw(g.grid,choice&&g.preview(choice));
+}
+function animate(ms,id,fn){
+    const start=performance.now();
+    return new Promise(done=>requestAnimationFrame(function tick(now){
+        if(id!==session)return done();
+        const t=Math.min(1,(now-start)/ms);fn(t);
+        if(t<1)requestAnimationFrame(tick);else done();
+    }));
+}
+async function exchange(move){
+    let blend=g.level.trial==='blend'&&!g.ledger.state.stage;
+    const id=session,field=g.field,turn=g.swap(move);choice=null;selected=-1;
+    if(!turn)return;
+    busy=true;
+    const b=board.getBoundingClientRect(),p=$('painting').getBoundingClientRect();
+    for(const round of turn.rounds){
+        if(id!==session)return;
+        await animate(300,id,t=>{
+            draw(round.before,round.resolution,[],0,field);
+            for(const {at,from,color} of round.resolution.infections){
+                const x=at%7*100,y=Math.floor(at/7)*100,dx=from%7-at%7,dy=Math.floor(from/7)-Math.floor(at/7);
+                const w=dx?100*t:100,h=dy?100*t:100;
+                ctx.save();ctx.beginPath();ctx.rect(x+(dx>0?100-w:0),y+(dy>0?100-h:0),w,h);ctx.clip();
+                ctx.drawImage(pics[Object.keys(pics)[color]],x,y,100,100);ctx.restore();
+            }
+        });
+        if(id!==session)return;
+        field.vines=round.vinesAfter;
+        const drops=[];
+        const jarX=c=>b.left+b.width*(c+.5)/6,jarY=b.bottom+11;
+        if(blend) for(const at of round.resolution.removed){
+            const c=round.before[at].color;
+            drops.push({x:b.left+(at%7+.5)*b.width/7,y:b.top+(Math.floor(at/7)+.5)*b.height/7,
+                u:jarX(c),v:jarY,ink:HEX[c],part:0});
+        }
+        for(const d of round.deposits){
+            const cells=art.entries[d.region],k=cells[Math.floor(cells.length*.5)];
+            if(d.recipe){
+                const recipe=RECIPES[d.recipe],x=p.left+p.width*(d.region?328:152)/480,y=p.top+p.height*24/320;
+                for(const c of [recipe.first,recipe.second]) drops.push({x:jarX(c),y:jarY,u:x,v:y,ink:HEX[c],part:1});
+                drops.push({x,y,u:p.left+(k%240+.5)*p.width/240,v:p.top+(Math.floor(k/240)+.5)*p.height/160,
+                    ink:recipe.hex,part:2});
+                continue;
+            }
+            const at=round.resolution.removed.find(i=>round.before[i].color===d.color);
+            const x=d.release?p.left+p.width/2:b.left+(at%7+.5)*b.width/7;
+            const y=d.release?p.top-30:b.top+(Math.floor(at/7)+.5)*b.height/7;
+            drops.push({x,y,u:p.left+(k%240+.5)*p.width/240,v:p.top+(Math.floor(k/240)+.5)*p.height/160,
+                pipe:g.level.trial==='pipe'&&d.color===2,branch:d.region,ink:HEX[d.color]});
+        }
+        const parts=drops.some(d=>d.part===2)?3:1;
+        await animate(parts===3?1120:drops.length?550:260,id,t=>{
+            draw(round.tinted,null,round.resolution.removed,Math.min(1,t*2),field);
+            f.clearRect(0,0,fx.width,fx.height);
+            for(const d of drops){
+                f.fillStyle=d.ink;
+                for(let j=0;j<55;j++){
+                    const q=(d.part===undefined?t:t*parts-d.part)*1.3-j*.005;if(q<0||q>1)continue;
+                    let x=d.x+(d.u-d.x)*q,y=d.y+(d.v-d.y)*q*q;
+                    if(d.pipe){
+                        const mx=p.left+p.width*.5,my=p.top+14,end=mx+(d.branch?1:-1)*p.width*.29;
+                        const a=Math.min(1,q*2),h=Math.min(1,Math.max(0,(q-.5)*4)),e=Math.max(0,(q-.75)*4);
+                        x=d.x+(mx-d.x)*a+(end-mx)*h+(d.u-end)*e;
+                        y=d.y+(my-d.y)*a*a+(d.v-my)*e*e;
+                    }
+                    f.fillRect(x+Math.sin(j*17)*5,y,2,3);
+                }
+            }
+        });
+        if(id!==session)return;
+        g.level.regions.forEach((r,i)=>art.target(i,round.ledger.filled[i]/r.units));
+        draw(round.after,null,[],0,field);
+        await animate(220,id,()=>{for(let j=0;j<5;j++)art.step();display(round.ledger)});
+        if(round.ledger.stage)blend=false;
+    }
+    if(id!==session)return;
+    g.finish();busy=false;refresh();
+    if(!turn.valid)$('help').textContent='未连成三格或田字，未扣步数';
+}
+function cell(e){
+    const box=board.getBoundingClientRect(),x=Math.floor((e.clientX-box.left)*7/box.width),y=Math.floor((e.clientY-box.top)*7/box.height);
+    return x<0||x>6||y<0||y>6?-1:y*7+x;
+}
+board.onpointerdown=e=>{
+    if(busy||drag||g.phase!==Phase.Ready)return;
+    board.setPointerCapture(e.pointerId);
+    drag={at:cell(e),x:e.clientX,y:e.clientY,id:e.pointerId};choice=null;
+};
+board.onpointermove=e=>{
+    if(drag?.id!==e.pointerId)return;
+    const a=drag.at,x=e.clientX-drag.x,y=e.clientY-drag.y;
+    const b=a+(Math.abs(x)>Math.abs(y)?Math.sign(x):Math.sign(y)*7);
+    choice=Math.max(Math.abs(x),Math.abs(y))>board.clientWidth/22&&g.board.neighbors(a).includes(b)?{a,b}:null;
+    draw(g.grid,choice&&g.preview(choice));
+};
+board.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return;
+    board.onpointermove(e);
+    const at=drag.at;drag=null;
+    if(choice)return exchange(choice);
+    if(g.board.neighbors(selected).includes(at))return exchange({a:selected,b:at});
+    selected=selected===at?-1:at;draw(g.grid);
+};
+board.onpointercancel=()=>{drag=null;choice=null;draw(g.grid)};
+$('back').onclick=()=>{session++;$('menu').hidden=false;$('play').hidden=true;f.clearRect(0,0,fx.width,fx.height)};
+$('restart').onclick=()=>start(index);$('next').onclick=()=>start((index+1)%TRIALS.length);
+$('painting').onclick=e=>{
+    if(!g||busy||g.level.trial!=='blend')return;
+    const r=$('painting').getBoundingClientRect(),x=(e.clientX-r.left)/r.width;
+    if(e.clientY-r.top<r.height*.17&&x>.14&&x<.86&&Number(x>.5)!==g.choice)$('action').click();
+};
+$('action').onclick=()=>{if(!busy&&g.switchTrial()){choice=null;refresh()}};
+$('undo').onclick=()=>{if(!busy&&g.undo()){choice=null;selected=-1;refresh()}};
+$('hint').onclick=()=>{if(!busy){choice=g.hint(false);refresh()}};
+if(location.hash==='#blend')start(TRIALS.findIndex(l=>l.trial==='blend'));
+if(location.hash==='#gradient')start(TRIALS.findIndex(l=>l.trial==='ivy'));
+</script></html>

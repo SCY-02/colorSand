@@ -74,28 +74,8 @@ for path in sorted((ART/'source/paintings').glob('level-*.json')):
     report.append(dict(level=data['level']['id'],regions=len(areas),covered=sum(r['area'] for r in areas)))
 
 # Runtime continues to generate painting pixels directly; exports are authoring deliverables.
-samples=[]
-reference=ART/'references/material-samples-v1.png'
-grit=None
-if reference.exists():
-    # Interior of the red sand face: excludes backdrop, silhouette and cast shadow.
-    grit=ImageOps.grayscale(Image.open(reference).crop((150,180,390,300))).resize((256,256),Image.Resampling.LANCZOS)
-for name in ('red','yellow','blue','green','orange','purple'):
-    src=ROOT/f'assets/resources/textures/tile-{name}.png'
-    im=Image.open(src).convert('RGBA').resize((256,256),Image.Resampling.LANCZOS)
-    if grit is not None:
-        alpha=im.getchannel('A')
-        relief=Image.merge('RGB',(grit,grit,grit))
-        relief=ImageOps.autocontrast(relief).point(lambda v:int(175+v*80/255))
-        shaded=ImageChops.multiply(im.convert('RGB'),relief).convert('RGBA')
-        im=Image.blend(im,shaded,.55)
-        im.putalpha(alpha)
-    assert im.getextrema()[3][0]==0 and im.getbbox(), 'Invalid tile alpha'
-    im.save(OUT/f'blocks/sand-{name}.png',optimize=True)
-    samples.append(im)
-sheet=Image.new('RGB',(768,512),'#f4ead8')
-for i,im in enumerate(samples):sheet.paste(im,(i%3*256,i//3*256),im)
-sheet.save(ART/'previews/sand-palette.png',optimize=True)
+from molded_sand import make_blocks
+make_blocks(ROOT)
 build_specials(OUT/'blocks',ART/'previews')
 (ART/'previews/validation.json').write_text(json.dumps(report,indent=2),encoding='utf8')
 manifest=[]

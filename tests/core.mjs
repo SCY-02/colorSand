@@ -162,14 +162,121 @@ test('special patterns reserve one cell and intersections are unique', () => {
         assert.equal(r.removed.length, indexes.length - 1);
     }
 });
-test('locked sand releases once and excess remains in storage', () => {
+test('direction, capacity and rupture use the same snapshot and never spread on cascades', () => {
+    const b = new board.Board({columns:3,rows:3,weights:[1,1,1],specials:false,infection:true,directional:true});
+    const grid = [1,2,1,0,0,0,2,2,3].map(color=>({color}));
+    const up={a:7,b:4};
+    const r=b.resolve(grid,up);
+    assert.deepEqual(r.infections.map(h=>h.color),[C.Orange,C.Purple,C.Orange]);
+    assert.deepEqual(b.resolve(grid,{a:4,b:7}).infections.map(h=>h.at),[6,7,8]);
+    assert.deepEqual(b.resolve(grid).infections,[]);
+    grid[1].charge=3;
+    grid[0].charge=2;
+    const burst=b.resolve(grid,up);
+    assert.deepEqual(burst.removed,[1,3,4,5]);
+    assert.deepEqual(burst.units,[3,0,1,0,0,0]);
+    assert.equal(b.afterInfection(grid,burst)[0].charge,3);
+    assert.equal(grid[0].charge,2);
+});
+
+test('garden grows once per swap, rewards flowering and rewinds with the board', () => {
+    const level=levels.LEVELS[13];
+    const game=new Game(level);
+    const move=game.board.legal(game.grid).find(m=>game.preview(m).infections.length);
+    const hit=game.preview(move).infections[0];
+    const dye=game.board.swapped(game.grid,move)[hit.from].color;
+    const g=new Game({...level,garden:{beds:[hit.at],dye}});
+    g.growth=1;
+    const before=g.snapshot();
+    g.swap(move); g.finish();
+    assert.equal(g.growth,2);
+    assert.ok(g.tools.paint>before.tools.paint);
+    assert.ok(g.undo());
+    assert.equal(g.growth,1);
+    assert.equal(g.tools.paint,before.tools.paint);
+});
+
+test('mixed sand uses two equal inputs, shares green by priority and releases red after unlocking', () => {
+    const l=levels.TRIALS.find(l=>l.trial==='blend');
+    for (const priority of [0,1]) {
+        const book=new ledger.Ledger(l.regions);
+        book.accept([6,10,10,0,0,0]);
+        assert.deepEqual(book.settle(priority),[]);
+        book.accept([0,0,0,3,0,0]);
+        const drops=book.settle(priority);
+        assert.equal(drops.length,1);
+        assert.equal(drops[0].region,priority);
+        assert.equal(drops[0].recipe,priority?'lime':'cyan');
+        assert.equal(drops[0].count,6);
+        assert.equal(book.consumed()[C.Green],3);
+        book.accept([0,0,0,17,0,0]);
+        book.settle(priority);
+        assert.deepEqual(book.state.filled,[20,20,5]);
+        assert.equal(book.state.overflow[C.Red],1);
+        book.accept([4,0,0,0,0,0]);
+        book.settle();
+        assert.ok(book.complete);
+        assert.deepEqual(book.consumed(),[9,10,10,20,0,0]);
+        book.assert();
+    }
+    const g=new Game(l);
+    assert.ok(g.switchTrial());
+    const before=g.snapshot();
+    g.swap(g.hint(false));g.finish();
+    assert.ok(g.undo());
+    assert.deepEqual(g.ledger.snapshot(),before.ledger);
+    assert.equal(g.choice,1);
+    assert.equal(g.steps,before.steps);
+});
+
+test('trial presets have aligned paintings, are winnable and preserve sand', () => {
+    assert.equal(levels.TRIALS.length,7);
+    for(const l of levels.TRIALS){
+        const game=new Game(l);
+        const art=new artwork.Artwork(l.regions);
+        assert.ok(art.detailed);
+        while(game.phase===Phase.Ready){
+            assert.ok(game.swap(game.hint(false)).valid);
+            game.finish();
+            game.ledger.assert();
+        }
+        assert.equal(game.phase,Phase.Won,l.name);
+    }
+});
+
+test('trial guard, vines, routing and light affect preview without spending steps', () => {
+    const [,guard,pipe,ivy,light]=levels.TRIALS.map(l=>new Game(l));
+    const m=guard.board.legal(guard.grid).find(m=>guard.preview(m).infections.some(h=>guard.board.swapped(guard.grid,m)[h.at].color===C.Yellow));
+    assert.ok(guard.switchTrial());
+    assert.equal(guard.steps,36);
+    assert.ok(guard.preview(m).infections.every(h=>guard.board.swapped(guard.grid,m)[h.at].color!==C.Yellow));
+    assert.ok(pipe.switchTrial());
+    const blue=pipe.board.legal(pipe.grid).find(m=>pipe.preview(m).units[C.Blue]);
+    const deposits=pipe.swap(blue).rounds[0].deposits;
+    assert.equal(deposits.find(d=>d.color===C.Blue).region,1);
+    assert.equal(pipe.switchTrial(),false);
+    const vines=ivy.vines.slice();
+    ivy.swap(ivy.board.legal(ivy.grid).find(m=>ivy.preview(m).removed.some(at=>vines.includes(at))));
+    ivy.finish();
+    assert.ok(ivy.vines.length<vines.length);
+    assert.ok(ivy.undo());
+    assert.deepEqual(ivy.vines,vines);
+    const lit=light.board.legal(light.grid).find(m=>light.preview(m).creations.some(c=>c.kind==='rainbow'));
+    assert.ok(lit);
+    const row=light.field.light;
+    light.swap(lit);
+    assert.equal(light.field.light,row+1);
+});
+
+test('locked sand caps at five and records overflow before releasing once', () => {
     const l = new ledger.Ledger([{id:'sun',title:'太阳',color:C.Yellow,units:3,stage:0},
         {id:'cat',title:'小猫',color:C.Orange,units:4,stage:1}]);
     l.accept([0,0,0,0,8,0]); l.settle();
-    assert.equal(l.state.stored[C.Orange],8);
+    assert.equal(l.state.stored[C.Orange],5);
+    assert.equal(l.state.overflow[C.Orange],3);
     l.accept([0,3,0,0,0,0]);
     assert.equal(l.settle().find(d=>d.color===C.Orange)?.release,true);
-    assert.equal(l.state.stored[C.Orange],4);
+    assert.equal(l.state.stored[C.Orange],1);
     assert.equal(l.state.filled[1],4);
     assert.equal(l.complete,true);
     l.assert();
@@ -214,6 +321,24 @@ function sandHue(r,g,b) {
     if (hue<250) return C.Blue;
     return C.Purple;
 }
+
+test('gradient and mixer share a mask, preserve printed scenery and use different pigment ramps', () => {
+    const images=['ivy','blend'].map(mode=>new artwork.Artwork(levels.TRIALS.find(l=>l.trial===mode).regions).detailed);
+    const [plain,mixed]=images;
+    assert.deepEqual(plain.mask,mixed.mask);
+    const tones=[new Set(),new Set()];
+    for(let i=0;i<plain.mask.length;i++){
+        const id=plain.mask[i], p=(Math.floor(i/240)*2*plain.width+i%240*2)*4;
+        if(id===1||id===2){
+            const [r,g,b]=mixed.color.subarray(p,p+3);
+            assert.ok(id===1 ? b===g&&g>r : g>r&&r>b);
+            tones[id-1].add(g);
+        } else {
+            for(let k=0;k<3;k++)assert.equal(mixed.color[p+k],plain.color[p+k]);
+        }
+    }
+    assert.ok(tones.every(set=>set.size>30));
+});
 
 test('each sand cell reveals only matching pigment and leaves printed scenery unchanged', () => {
     for (const level of levels.LEVELS) {
@@ -337,7 +462,8 @@ test('same-color regions settle in sequence with a chain of unlocks', () => {
     l.accept([6,7,0,0,0,0]); l.settle();
     l.accept([0,0,5,0,0,0]);
     assert.deepEqual(l.settle().map(({region,count,release})=>[region,count,release]),[[0,2,false],[1,2,false],[2,4,true],[3,2,true]]);
-    assert.deepEqual(l.state.stored,[4,3,1,0,0,0]);
+    assert.deepEqual(l.state.stored,[3,1,1,0,0,0]);
+    assert.deepEqual(l.state.overflow,[1,2,0,0,0,0]);
     assert.deepEqual(l.settle(),[]);
     l.assert();
 });

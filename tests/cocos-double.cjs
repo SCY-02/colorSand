@@ -62,6 +62,7 @@ class Graphics {
     stroke() {}
 }
 class Label {
+    isValid = true;
     static HorizontalAlign = { CENTER: 1 };
     static VerticalAlign = { CENTER: 1 };
     static Overflow = { SHRINK: 2 };
@@ -88,6 +89,7 @@ const cc = {
     Node, Component, UITransform, Color, Graphics, Label, Sprite, SpriteFrame, Texture2D, AudioSource, Vec3,
     AudioClip: class {}, ImageAsset: class {}, Rect: class {}, BlockInputEvents: class {},
     game, Game: { EVENT_HIDE: 'hide', EVENT_SHOW: 'show' },
+    TTFFont: class {},
     resources: { load: (name, Type, cb) => cb(null, Object.assign(new Type(), { name })) },
     sys: { localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
         getSafeAreaRect: () => ({ x: 0, y: 0, width: 750, height: 1624 }) },

@@ -2,7 +2,7 @@
   "id": 10,
   "name": "冬窗小猫",
   "tip": "先填窗外雪景，再为围巾、小猫和蝴蝶上色。",
-  "steps": 36,
+  "steps": 42,
   "weights": [
     4,
     4,
@@ -15,6 +15,7 @@
   "rows": 7,
   "seed": 57503,
   "infection": true,
+  "directional": true,
   "specials": true,
   "tools": {
     "undo": 3,

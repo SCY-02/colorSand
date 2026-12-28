@@ -27,7 +27,7 @@
       256,
       256
     ],
-    "bytes": 117249,
+    "bytes": 130221,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -38,7 +38,7 @@
       256,
       256
     ],
-    "bytes": 115915,
+    "bytes": 132943,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -49,7 +49,7 @@
       256,
       256
     ],
-    "bytes": 115343,
+    "bytes": 133029,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -60,7 +60,7 @@
       256,
       256
     ],
-    "bytes": 113855,
+    "bytes": 139847,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -71,7 +71,7 @@
       256,
       256
     ],
-    "bytes": 109121,
+    "bytes": 136028,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -82,7 +82,7 @@
       256,
       256
     ],
-    "bytes": 116796,
+    "bytes": 134858,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "blocks"
@@ -286,12 +286,144 @@
     "purpose": "paintings"
   },
   {
+    "path": "assets/resources/art/paintings/study-11.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 139353,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-12.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 139308,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-13.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 134175,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-14.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 131648,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-15.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 141429,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-16.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 139187,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-17.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 135162,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-18.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 129300,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-19.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 131363,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
     "path": "assets/resources/art/paintings/study-2.png",
     "size": [
       256,
       192
     ],
     "bytes": 136572,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-20.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 129924,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-21.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 129810,
+    "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
+    "light": "upper left",
+    "purpose": "paintings"
+  },
+  {
+    "path": "assets/resources/art/paintings/study-22.png",
+    "size": [
+      256,
+      192
+    ],
+    "bytes": 133287,
     "source": "deterministic workshop pipeline; blocks use shared AI sand relief",
     "light": "upper left",
     "purpose": "paintings"

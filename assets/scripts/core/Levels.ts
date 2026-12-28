@@ -1,9 +1,11 @@
 import { Board, BoardConfig } from './Board';
-import { mix, Sand } from './Palette';
+import { mix, Recipe, Sand } from './Palette';
 import { Random } from './Random';
 
 export type Shape = 'sky' | 'sun' | 'ground' | 'flowers' | 'cat' | 'butterfly' | 'clouds' | 'tree' | 'fish' | 'water' | 'house' | 'deer';
 export interface Region {
+    recipe?: Recipe;
+    artwork?: string;
     id: Shape;
     title: string;
     color: Sand;
@@ -12,6 +14,8 @@ export interface Region {
 }
 export interface Tools { undo: number; hint: number; paint: number; shuffle: number }
 export interface Level extends BoardConfig {
+    trial?: 'flow' | 'guard' | 'pipe' | 'ivy' | 'light' | 'layers' | 'blend';
+    garden?: { beds: number[]; dye: Sand };
     daily?: number;
     id: number;
     name: string;
@@ -31,7 +35,7 @@ type RegionData = readonly [Shape, Sand, number, number?];
 function level(id: number, name: string, tip: string, steps: number, weights: number[], regions: RegionData[]): Level {
     return {
         id, name, tip, steps, weights, columns: 7, rows: 7, seed: 40113 + id * 1739,
-        infection: id >= 3, specials: true, tools: { undo: 3, hint: id <= 3 ? 12 : 8, paint: id <= 2 ? 0 : 5, shuffle: 3 },
+        infection: id >= 3, directional: id >= 3, specials: true, tools: { undo: 3, hint: id <= 3 ? 12 : 8, paint: id <= 2 ? 0 : 5, shuffle: 3 },
         regions: regions.map(([shape, color, units, stage = 0]) => ({ id: shape, title: titles[shape], color, units, stage })),
     };
 }
@@ -41,10 +45,23 @@ export const CHAPTERS = [
     { title: '夏 · 听风', start: 4, color: '#146D66' },
     { title: '秋 · 拾光', start: 7, color: '#A34E1F' },
     { title: '冬 · 暖雪', start: 9, color: '#365D92' },
+    { title: '初春', start: 11, color: '#38714B' },
+    { title: '暮春', start: 14, color: '#AC485C' },
+    { title: '初夏', start: 17, color: '#147879' },
+    { title: '盛夏', start: 20, color: '#B45B21' },
 ] as const;
 
 export function chapterIndex(id: number): number {
     return CHAPTERS.filter(chapter => id >= chapter.start).length - 1;
+}
+
+function garden(id: number, name: string, shapes: Shape[]): Level {
+    const dyes: Partial<Record<Shape,Sand>> = {sky:B,water:B,ground:G,sun:Y,flowers:R,cat:O,fish:O};
+    const data = level(id,name,'顺着滑动方向调色，完成首层送调色瓶',42,[4,4,4,3,2,1],
+        shapes.map((shape,i) => [shape,dyes[shape]!,i < 2 ? 24 : 18,i < 2 ? 0 : 1]));
+    const dye = data.regions[0].color;
+    const garden = id >= 14 ? { beds: [16,18,24,30,32], dye } : undefined;
+    return {...data,garden,regions:data.regions.map(r=>({...r,artwork:'term-'+id}))};
 }
 
 export const LEVELS: readonly Level[] = [
@@ -55,10 +72,41 @@ export const LEVELS: readonly Level[] = [
     level(5, '荷塘金鱼', '先填池水，暂存的橙砂将在小鱼解锁时自动落下。', 32, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
     level(6, '暮色蝶影', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 32, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
     level(7, '丰收花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 28, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
-    level(8, '枫林小鹿', '先铺满天空，再为枫林和小鹿上色。', 31, [4, 4, 4, 1.8, 1.7, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
+    level(8, '枫林小鹿', '先铺满天空，再为枫林和小鹿上色。', 37, [4, 4, 4, 2.6, 2.4, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
     level(9, '雪湖木屋', '先铺满湖面和天空，再为木屋点灯。', 30, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
-    level(10, '冬窗小猫', '先填窗外雪景，再为围巾、小猫和蝴蝶上色。', 36, [4, 4, 4, 1.6, 1.6, 1.5],
+    level(10, '冬窗小猫', '先填窗外雪景，再为围巾、小猫和蝴蝶上色。', 42, [4, 4, 4, 1.6, 1.6, 1.5],
         [['sky', B, 18], ['sun', Y, 9], ['ground', G, 15, 1], ['flowers', R, 9, 1], ['cat', O, 12, 2], ['butterfly', P, 6, 2]]),
+    garden(11,'立春·梅兔',['sky','ground','flowers']),
+    garden(12,'雨水·春鸭',['water','ground','sun']),
+    garden(13,'惊蛰·叶醒',['ground','sun','flowers']),
+    garden(14,'春分·纸鸢',['sky','sun','flowers']),
+    garden(15,'清明·伞巷',['water','ground','flowers']),
+    garden(16,'谷雨·采茶',['ground','sky','flowers']),
+    garden(17,'立夏·庭猫',['flowers','water','cat']),
+    garden(18,'小满·麦浪',['sky','sun','flowers']),
+    garden(19,'芒种·白鹭',['ground','water','sun']),
+    garden(20,'夏至·荷鲤',['water','ground','flowers','fish']),
+    garden(21,'小暑·瓜棚',['sky','ground','flowers']),
+    garden(22,'大暑·向阳',['sky','sun','ground','flowers']),
+];
+
+function trial(trial: Level['trial'], id: number, name: string, tip: string, units: number[], stages: number[], weights: number[]): Level {
+    const base = LEVELS[id-1];
+    return {...base,trial,name,tip,weights,garden:undefined,infection:true,directional:true,steps:36,
+        tools:{undo:20,hint:50,paint:4,shuffle:8},
+        regions:base.regions.map((r,i)=>({...r,units:units[i],stage:stages[i]}))};
+}
+
+const blend = trial('blend',11,'春日调色坊','蓝绿调青，黄绿调嫩绿，各一份调出两份',[20,20,9],[0,0,1],[4,4,4,3,1,1]);
+export const TRIALS: readonly Level[] = [
+    trial('flow',3,'花田引色','按住滑动预览，红黄变橙，红蓝变紫',[15,12],[0,0],[4,4,4,1,1]),
+    trial('guard',4,'叶色守护','黄蓝混绿，点这里切换保护色',[12,12],[0,0],[4,5,5,2]),
+    trial('pipe',9,'雪湖分流','点这里切换蓝砂的优先出口',[12,12,6,6],[0,0,1,1],[3,4,6,1,3]),
+    trial('ivy',11,'破藤传色','藤蔓隔色，邻消破藤并向四周染色',[9,9,12],[0,0,1],[4,4,4,3,1]),
+    trial('light',6,'月光棱镜','光带内三连合成虹球，交换可收同色',[9,12],[0,0],[5,3,4,1,1,3]),
+    trial('layers',10,'冬窗叠彩','逐层解锁，先铺天空和日光',[6,6,6,6,6,6],[0,0,1,1,2,2],[4,4,4,3,3,3]),
+    {...blend,seed:59245,regions:blend.regions.map((r,i):Region=>i===0 ? {...r,recipe:'cyan'} :
+        i===1 ? {...r,color:Y,recipe:'lime'} : r)},
 ];
 
 export function dailyLevel(date: Date): Level {

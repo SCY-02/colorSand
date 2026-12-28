@@ -36,6 +36,7 @@ export class Save {
             if (old?.version !== 1) return;
             this.data.unlocked = this.clamp(old.unlocked);
             this.data.completed = this.levels(old.completed);
+            for (const i of this.data.completed) this.data.unlocked = Math.max(this.data.unlocked,this.clamp(i+1));
             this.data.gallery = this.levels(old.gallery);
             if (old.daily && Number.isSafeInteger(old.daily.day) && Number.isSafeInteger(old.daily.best) && old.daily.best >= 0) {
                 this.data.daily = old.daily;

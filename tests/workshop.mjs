@@ -50,6 +50,120 @@ function touch(board, kind, index, id = 1, offset = [0, 0]) {
     board.emit(kind, { getID: () => id, getUILocation: () => board.point(x, y) });
 }
 
+test('home start and continue labels keep the large single-line style between the decorations', () => {
+    const {root, workshop} = boot();
+    for (const level of [1, 2, 18, LEVELS.length]) {
+        workshop.save.data.unlocked = level - 1;
+        workshop.menu();
+        assert.equal(workshop.preview.regions, LEVELS[level - 1].regions);
+        const control = find(root, level === 1 ? '开始游戏' : '继续第 ' + level + ' 关');
+        const title = control.children[0].getComponent(Label);
+        assert.equal(title.enableWrapText, false);
+        assert.ok(title.fontSize >= control.getComponent(UITransform).height * .55);
+        assert.ok(title.lineHeight <= title.node.getComponent(UITransform).height);
+        assert.equal(title.node.getComponent(UITransform).width, 386);
+    }
+    workshop.onDestroy();
+});
+
+test('all trials are available without campaign progress and do not write gallery records', () => {
+    const {root,workshop}=boot();
+    click(root,'玩法试玩');
+    for(const level of require('../.test-output/runtime/core/Levels.js').TRIALS){
+        click(root,level.name);
+        assert.equal(workshop.screen.game.level.trial,level.trial);
+        workshop.screen.actions.won(0);
+        assert.equal(store.has('colorsand-save'),false);
+        click(root,'设置');
+        click(root,'换玩法');
+    }
+    workshop.onDestroy();
+});
+
+test('bottle selection is free and undo restores the visible mix after a pour', () => {
+    const {root,workshop}=boot();
+    click(root,'玩法试玩');
+    click(root,'春日调色坊');
+    const screen=workshop.screen, g=screen.game;
+    click(root,'嫩绿调色瓶');
+    assert.equal(g.choice,1);
+    click(root,'青调色瓶');
+    assert.equal(g.steps,36);
+    const move=g.hint(false), board=find(root,'三消棋盘');
+    touch(board,event.TOUCH_START,move.a);
+    touch(board,event.TOUCH_END,move.b);
+    click(root,'嫩绿调色瓶');
+    assert.equal(g.choice,0);
+    tick(workshop,18);
+    assert.ok(g.ledger.state.filled[0]>0);
+    assert.deepEqual(screen.visualFilled,g.ledger.state.filled);
+    click(root,'撤销');
+    assert.deepEqual(screen.visualFilled,[0,0,0]);
+    assert.equal(g.steps,36);
+    workshop.onDestroy();
+});
+
+test('ivy persists between waves and the toolbar stays visually stable while input is locked', () => {
+    const {root,workshop}=boot();
+    click(root,'玩法试玩');
+    click(root,'破藤传色');
+    const screen=workshop.screen;
+    const board=find(root,'三消棋盘');
+    const hint=screen.controls[1];
+    const badge=find(hint.node,'次数').getComponent(cc.Graphics);
+    const normal=badge.fillColor;
+    const remaining=screen.game.tools.hint;
+    const vines=()=>find(board,'棋盘机关').getComponent(cc.Graphics).paths;
+    const before=vines();
+    for(const at of [2,9]){
+        touch(board,event.TOUCH_START,at);
+        touch(board,event.TOUCH_END,at);
+    }
+    tick(workshop,.05);
+    assert.deepEqual(badge.fillColor,normal);
+    assert.equal(vines(),before);
+    click(root,'提示');
+    assert.equal(screen.game.tools.hint,remaining);
+    const counts=[];
+    for(let n=0;n<400&&screen.timeline;n++){
+        tick(workshop,1/60);
+        if(screen.game.phase==='砂粒结算') counts.push(vines());
+        assert.deepEqual(badge.fillColor,normal);
+    }
+    assert.equal(screen.game.vines.length,3);
+    assert.ok(counts.length>=3);
+    assert.ok(counts[0]>counts.at(-1));
+    assert.equal(counts.at(-1),vines());
+    click(root,'撤销');
+    assert.equal(vines(),before);
+    workshop.onDestroy();
+});
+
+test('chapter navigation crosses collections, follows progress and stops at both ends', () => {
+    const {root, workshop} = boot();
+    workshop.save.win(16);
+    workshop.menu();
+    assert.equal(workshop.preview.regions, LEVELS[17].regions);
+    click(root, '关卡选择');
+    assert.ok(find(root,'立夏·庭猫').y > find(root,'小满·麦浪').y);
+    assert.ok(find(root,'小满·麦浪').y > find(root,'芒种·白鹭').y);
+    click(root, '下一章');
+    click(root, '下一章');
+    assert.ok(text(root,'大暑·向阳'));
+    click(root, '四季画卷');
+    click(root, '上一章');
+    assert.ok(text(root,'花田初晓'));
+    click(root, '冬 · 暖雪');
+    click(root, '下一章');
+    assert.ok(text(root,'立春·梅兔'));
+    click(root, '上一章');
+    assert.ok(text(root,'冬窗小猫'));
+    click(root, '节气花园');
+    click(root, '小满·麦浪');
+    assert.equal(workshop.screen.game.level.id,18);
+    workshop.onDestroy();
+});
+
 test('season tabs switch the level list and respect the campaign lock', () => {
     const { root, workshop } = boot();
     click(root,'关卡选择');
@@ -60,6 +174,11 @@ test('season tabs switch the level list and respect the campaign lock', () => {
         assert.equal(find(root,name).listenerCount(event.TOUCH_END),0);
         assert.equal(text(root,'花田初晓'),false);
     }
+    click(root,'节气花园');
+    assert.ok(text(root,'立春·梅兔'));
+    click(root,'盛夏');
+    assert.ok(text(root,'夏至·荷鲤'));
+    click(root,'四季画卷');
     click(root,'春 · 花开');
     click(root,'花田初晓');
     assert.equal(workshop.screen.game.level.id,1);
@@ -155,6 +274,23 @@ test('local audio and tile textures have valid file headers and Cocos resource m
         assert.equal(wave.toString('ascii',8,12),'WAVE');
         assert.equal(JSON.parse(readFileSync(path+'.meta')).importer,'audio-clip');
     }
+});
+
+test('pressed sand wets from the contact edge and erodes outside-in', () => {
+    const { SandSurface } = require('../.test-output/runtime/ui/SandSurface.js');
+    const layer = new SandSurface();
+    const pixel = (frame,x,y) => frame.texture.last.slice((y*48+x)*4,(y*48+x+1)*4);
+    const right = layer.draw(1,.5,1,0,0,4);
+    assert.ok(pixel(right,37,24)[1] < pixel(right,10,24)[1]);
+    const down = layer.draw(1,.5,0,1,0,4);
+    assert.ok(pixel(down,24,37)[1] < pixel(down,24,10)[1]);
+    const center = pixel(layer.draw(1,0),24,24);
+    assert.ok(center[3] > 240);
+    const eroded = layer.draw(1,.5);
+    assert.equal(pixel(eroded,5,24)[3],0);
+    assert.deepEqual(pixel(eroded,24,24),center);
+    assert.equal(pixel(layer.draw(1,1),24,24)[3],0);
+    layer.destroy();
 });
 
 test('a merged tile replaces the ordinary sprite and returns to it after removal', () => {

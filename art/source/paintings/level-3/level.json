@@ -12,6 +12,7 @@
   "rows": 7,
   "seed": 45330,
   "infection": true,
+  "directional": true,
   "specials": true,
   "tools": {
     "undo": 3,

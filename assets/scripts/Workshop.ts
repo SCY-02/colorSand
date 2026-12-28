@@ -2,14 +2,13 @@ import { _decorator, BlockInputEvents, Component, game, Node, UITransform } from
 import { DEBUG, PREVIEW } from 'cc/env';
 import { AudioManager } from './audio/AudioManager';
 import { DESIGN, fit } from './core/Layout';
-import { CHAPTERS, chapterIndex, dailyLevel, Level, LEVELS } from './core/Levels';
-import { HEX } from './core/Palette';
+import { CHAPTERS, chapterIndex, dailyLevel, Level, LEVELS, TRIALS } from './core/Levels';
 import { Preferences, Quality, Save } from './core/Save';
 import { createPlatform, Platform } from './platform/Platform';
 import { TileArt } from './ui/BoardView';
 import { GameScreen } from './ui/GameScreen';
 import { PaintingView } from './ui/PaintingView';
-import { button, card, dot, graphics, GREEN, item, label, rect, tint, surface, wood } from './ui/Ui';
+import { button, card, dunes, graphics, GREEN, item, label, rect, tint, surface } from './ui/Ui';
 
 const { ccclass } = _decorator;
 const QUALITY: Record<Quality, string> = { low: '低', medium: '中', high: '高' };
@@ -18,7 +17,6 @@ const QUALITY: Record<Quality, string> = { low: '低', medium: '中', high: '高
 export class Workshop extends Component {
     private page?: Node;
     private desk?: ReturnType<typeof graphics>;
-    private deskArt?: Node;
     private screen?: GameScreen;
     private preview?: PaintingView;
     private platform!: Platform;
@@ -38,8 +36,7 @@ export class Workshop extends Component {
         this.save = new Save(this.platform.storage, LEVELS.length);
         this.audio = new AudioManager(this.node, this.save.data.preferences);
         this.tiles = new TileArt(() => this.screen?.refreshArt());
-        this.desk = graphics(this.node, '浅橡木桌面');
-        this.deskArt = surface(this.desk.node, 'backgrounds/atelier', DESIGN.width, DESIGN.height);
+        this.desk = graphics(this.node, '晴空沙丘');
         this.started = true;
         this.cleanup = this.platform.lifecycle(
             () => { this.audio.suspend(true); this.screen?.setBackground(true); },
@@ -88,36 +85,21 @@ export class Workshop extends Component {
         this.page?.setScale(geometry.scale, geometry.scale, 1);
         this.page?.setPosition(geometry.x, geometry.y);
         if (!this.desk) return;
-        const cover = Math.max(width / 1080, height / 2400);
-        this.deskArt?.getComponent(UITransform)?.setContentSize(1080 * cover, 2400 * cover);
-        this.desk.clear();
-        rect(this.desk, -width / 2, -height / 2, width, height, '#F5EFE3');
-        for (let i = 1; i < 61; i++) {
-            const y = -height / 2 + i / 62 * height;
-            rect(this.desk, -width / 2, y, width, i % 5 ? .8 : 1.3, i % 5 ? '#EBDAC640' : '#D3AF8935');
-        }
-        for (let i = 0; i < 156; i++) {
-            const x = (i * 37 % 157 / 157 - .5) * width;
-            const y = (i * 67 % 157 / 157 - .5) * height;
-            dot(this.desk, x, y, i % 3 * .4 + .5, '#AA794A27');
-        }
+        dunes(this.desk, width, height);
     }
 
     private menu(): void {
         const page = this.newPage('首页');
-        const heading = graphics(page, '题签', 0, 545);
-        HEX.forEach((pigment, i) => dot(heading, (i - 2.5) * 29, 92, 9, pigment));
-        const title = label(page, '彩砂物语', 0, 543, 103, 600);
-        title.isBold = true;
-        title.color = tint(GREEN);
-        const frame = graphics(page, '工坊封面', 0, 183);
-        wood(frame, 682, 520);
-        surface(frame.node, 'paintings/atelier-cover', 632, 474);
-        this.control(page, '设置', 285, 653, 116, () => this.settings(page, () => undefined));
-        const start = this.save.data.unlocked === 0 ? '开始游戏' : '继续第 ' + (this.save.data.unlocked + 1) + ' 关';
+        const title = surface(page, 'buttons/sand-title', 530, 191);
+        title.setPosition(0, 526);
         const current = LEVELS[this.save.data.unlocked];
+        this.preview = new PaintingView(page, current.regions, 0, 174, 648, 432);
+        this.preview.complete();
+        this.control(page, '设置', 285, 660, 116, () => this.settings(page, () => undefined), false, 68);
+        this.control(page, '玩法试玩', -248, 660, 184, () => this.trials(), false, 68);
+        const start = this.save.data.unlocked === 0 ? '开始游戏' : '继续第 ' + (this.save.data.unlocked + 1) + ' 关';
         const season = CHAPTERS[chapterIndex(current.id)];
-        const subtitle = label(page, season.title + '　' + current.name, 0, -132, 30, 560);
+        const subtitle = label(page, season.title + '　' + current.name, 0, -112, 34, 630);
         subtitle.isBold = true;
         subtitle.color = tint(season.color);
         this.control(page, start, 0, -237, 522, () => this.play(this.save.data.unlocked), true, 116);
@@ -133,17 +115,38 @@ export class Workshop extends Component {
         this.control(challenge.node, '每日追色', 205, 0, 208, () => this.play(9, dailyLevel(new Date())), true, 86);
     }
 
+    private trials(): void {
+        const page = this.newPage('玩法试玩');
+        label(page,'彩砂试验室',0,642,53,660).color = tint(GREEN);
+        label(page,'同色渐变 · 任选一幅体验，或试试双砂调色',0,566,26,680);
+        const themes = ['三消与方向侵染','混色与防染膜','蓝砂管道与分流','藤蔓与二次传播','光带与彩虹砂','分层绘画与解锁'];
+        TRIALS.forEach((trial,i)=>{
+            if (trial.trial === 'blend') {
+                this.control(page, trial.name, 154, -634, 368, () => this.play(trial.id-1,trial),true,90);
+                return;
+            }
+            const tile = graphics(page,trial.name,(i%2-.5)*348,336-Math.floor(i/2)*360,326,334);
+            card(tile,326,334);
+            surface(tile.node,'paintings/study-'+trial.id,292,194).setPosition(0,51);
+            label(tile.node,trial.name,0,-78,34,300).isBold = true;
+            label(tile.node,themes[i],0,-126,25,300).color = tint(GREEN);
+            tile.node.on(Node.EventType.TOUCH_END,()=>{ this.audio.unlock(); this.play(trial.id-1,trial); });
+        });
+        this.control(page,'返回首页',-196,-634,276,()=>this.menu(),false,90);
+    }
+
     private play(index: number, challenge?: Level): void {
         this.level = Math.min(LEVELS.length - 1, Math.max(0, index));
         const level = this.level;
         const page = this.newPage('工坊');
         this.screen = new GameScreen(page, challenge ?? LEVELS[level], this.tiles, this.audio, {
-            home: () => this.menu(),
+            home: () => challenge?.trial ? this.trials() : this.menu(),
             restart: () => this.play(level, challenge),
-            next: () => challenge ? this.play(level, dailyLevel(new Date())) :
+            next: () => challenge?.trial ? this.trials() : challenge ? this.play(level, dailyLevel(new Date())) :
                 level + 1 < LEVELS.length ? this.play(level + 1) : this.catalog(true),
             settings: done => this.settings(page, done),
             won: score => {
+                if (challenge?.trial) return;
                 if (challenge?.daily) this.save.recordDaily(challenge.daily, score);
                 else this.save.win(level);
             },
@@ -158,30 +161,42 @@ export class Workshop extends Component {
 
     private catalog(gallery: boolean, selected?: number): void {
         const page = this.newPage(gallery ? '画册' : '关卡选择');
-        const heading = label(page, gallery ? '我的画册' : '关卡选择', 0, 644, 56, 678);
+        const heading = label(page, gallery ? '我的画册' : '关卡选择', 0, 654, 52, 678);
         heading.isBold = true;
         heading.color = tint(GREEN);
         const done = gallery ? this.save.data.gallery : this.save.data.completed;
         const focus = gallery ? done[done.length - 1] ?? 0 : this.save.data.unlocked;
-        const chapter = selected ?? chapterIndex(focus + 1);
+        const currentChapter = chapterIndex(focus + 1);
+        const chapter = selected ?? currentChapter;
         const season = CHAPTERS[chapter];
         const levels = LEVELS.filter(level => chapterIndex(level.id) === chapter);
         const count = levels.filter(level => done.includes(level.id - 1)).length;
         heading.color = tint(season.color);
-        label(page, (gallery ? '本章已收藏 ' : '本章已完成 ') + count + ' / ' + levels.length, 0, 567, 27, 480);
-        CHAPTERS.forEach((entry, index) => {
-            const tab = this.control(page, entry.title, (index - 1.5) * 175, 463, 164,
-                () => this.catalog(gallery, index), index === chapter, 82);
+        const offset = chapter < 4 ? 0 : 4;
+        ['四季画卷', '节气花园'].forEach((title, index) => {
+            const first = index * 4;
+            const target = currentChapter >= first && currentChapter < first + 4 ? currentChapter : first;
+            this.control(page, title, index ? 173 : -173, 553, 326,
+                () => this.catalog(gallery, target), offset === first, 80);
+        });
+        CHAPTERS.slice(offset,offset+4).forEach((entry, slot) => {
+            const index = slot + offset;
+            const tab = this.control(page, entry.title, (slot - 1.5) * 175, 455, 164,
+                () => this.catalog(gallery, index), index === chapter, 72);
             if (index !== chapter) tab.title.color = tint(entry.color);
         });
+        const range = '第 ' + (chapter + 1) + ' 章　' + season.start + ' 至 ' + levels[levels.length - 1].id + ' 关';
+        label(page, range + (gallery ? '　已收藏 ' : '　已完成 ') + count + ' / ' + levels.length,
+            0, 370, 29, 660).color = tint(season.color);
         levels.forEach((level, row) => {
             const i = level.id - 1;
             const available = gallery ? this.save.data.gallery.includes(i) : i <= this.save.data.unlocked;
-            const y = -68 + ((levels.length - 1) / 2 - row) * 318;
-            const tile = graphics(page, level.name, 0, y, 674, 284);
-            card(tile, 674, 284);
-            rect(tile, -319, -119, 362, 242, '#BD8F62', 12);
-            surface(tile.node, 'paintings/study-' + level.id, 348, 232).setPosition(-138, 2);
+            const y = -91 + ((levels.length - 1) / 2 - row) * (levels.length === 2 ? 330 : 286);
+            const tile = graphics(page, level.name, 0, y, 674, 260);
+            if (!gallery && i === focus) rect(tile, -342, -136, 684, 272, season.color, 40);
+            card(tile, 674, 260);
+            rect(tile, -309, -110, 338, 226, '#BD8F62', 12);
+            surface(tile.node, 'paintings/study-' + level.id, 324, 216).setPosition(-140, 3);
             label(tile.node, '第 ' + level.id + ' 关', 185, 76, 25, 245).color = tint(season.color);
             const name = label(tile.node, level.name, 185, 15, 39, 256);
             name.color = tint(season.color);
@@ -189,7 +204,7 @@ export class Workshop extends Component {
             const status = gallery ? (available ? '查看作品' : '通关后收藏') :
                 done.includes(i) ? '已完成 · 重玩' : available ? '开始创作' : '未解锁';
             rect(tile, 82, -97, 206, 60, available ? season.color : '#EFDFCA', 30);
-            label(tile.node, status, 185, -67, 25, 201).color = tint(available ? '#FFFFFF' : '#745D49');
+            label(tile.node, status, 185, -67, 29, 201).color = tint(available ? '#FFFFFF' : '#745D49');
             if (available) tile.node.on(Node.EventType.TOUCH_END, () => {
                 this.audio.unlock();
                 this.audio.play('click');
@@ -197,7 +212,9 @@ export class Workshop extends Component {
                 else this.play(i);
             });
         });
-        this.control(page, '返回首页', 0, -623, 400, () => this.menu(), true, 96);
+        this.control(page, '上一章', -246, -619, 186, () => this.catalog(gallery, chapter - 1)).enabled(chapter > 0);
+        this.control(page, '返回首页', 0, -619, 260, () => this.menu(), true, 90);
+        this.control(page, '下一章', 246, -619, 186, () => this.catalog(gallery, chapter + 1)).enabled(chapter < CHAPTERS.length - 1);
     }
 
     private exhibit(i: number): void {

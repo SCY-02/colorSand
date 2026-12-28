@@ -2,17 +2,19 @@ import { INFECT_PRIORITY, mix, quantities, Sand } from './Palette';
 import { Random } from './Random';
 
 export type Special = 'row' | 'column' | 'cross' | 'burst' | 'rainbow';
-export interface Tile { color: Sand; special?: Special }
+export interface Tile { color: Sand; special?: Special; charge?: number }
 export type Grid = readonly Tile[];
 export interface BoardConfig {
     columns: number;
     rows: number;
     weights: readonly number[];
     infection: boolean;
+    directional?: boolean;
     specials: boolean;
 }
 export interface Line { cells: number[]; axis: 'row' | 'column' | 'square' }
 export interface Move { a: number; b: number }
+export interface Field { guard?: Sand; vines?: readonly number[]; light?: number }
 export interface Infection { at: number; from: number; color: Sand }
 export interface Resolution {
     removed: number[];
@@ -114,7 +116,7 @@ export class Board {
         return false;
     }
 
-    resolve(grid: Grid, move?: Move): Resolution {
+    resolve(grid: Grid, move?: Move, field: Field = {}): Resolution {
         const lines = this.lines(grid);
         const removed = new Set(lines.flatMap(line => line.cells));
         const rainbow = new Map<number, Sand>();
@@ -127,6 +129,10 @@ export class Board {
             }
         }
         const creations = this.config.specials && !rainbow.size ? this.specials(grid, lines, move) : [];
+        if (field.light !== undefined && move && !rainbow.size && !creations.length) {
+            const at = [...removed].find(i => !grid[i].special && Math.floor(i/this.config.columns) === field.light);
+            if (at !== undefined) creations.push({at,kind:'rainbow'});
+        }
         const protectedCells = new Set(creations.map(tile => tile.at));
         for (const at of protectedCells) removed.delete(at);
         const add = (at: number) => {
@@ -159,10 +165,12 @@ export class Board {
                 }
             }
         }
+        const infections = !this.config.infection ? [] : this.config.directional
+            ? this.spread(grid, removed, protectedCells, move, field)
+            : this.infect(grid, removed, protectedCells);
         const ordered = [...removed].sort((a, b) => a - b);
         const units = quantities();
         for (const at of ordered) units[grid[at].color]++;
-        const infections = this.config.infection ? this.infect(grid, removed, protectedCells) : [];
         return { removed: ordered, units, infections, creations };
     }
 
@@ -196,6 +204,39 @@ export class Board {
         return creations;
     }
 
+    private spread(grid: Grid, removed: Set<number>, reserved: ReadonlySet<number>, move: Move | undefined, field: Field): Infection[] {
+        if (!move) return [];
+        const hits = new Map<number, Infection>();
+        const ruptures: number[] = [];
+        const offer = (from: number, at: number, primary: boolean) => {
+            if (removed.has(at) || reserved.has(at) || grid[at].special ||
+                field.guard === grid[at].color || field.vines?.includes(at)) return;
+            if (primary && grid[at].charge === 3) {
+                ruptures.push(at);
+                return;
+            }
+            const prior = hits.get(at);
+            const source = grid[from].color;
+            if (prior && INFECT_PRIORITY.indexOf(grid[prior.from].color) <= INFECT_PRIORITY.indexOf(source)) return;
+            hits.set(at,{at,from,color:mix(source,grid[at].color) ?? grid[at].color});
+        };
+        for (const from of removed) {
+            const at = from + move.b - move.a;
+            if (this.neighbors(from).includes(at)) offer(from,at,true);
+        }
+        // Only the original wave can rupture a tile. Count each actual removal once.
+        for (const at of ruptures) removed.add(at);
+        for (const from of ruptures) for (const at of this.neighbors(from)) offer(from,at,false);
+        for (const from of this.brokenVines(field.vines,removed)) {
+            for (const at of this.neighbors(from)) offer(from,at,false);
+        }
+        return [...hits.values()].sort((a,b)=>a.at-b.at);
+    }
+
+    brokenVines(vines: readonly number[] = [], removed: Set<number>): number[] {
+        return vines.filter(i=>removed.has(i) || this.neighbors(i).some(at=>removed.has(at)));
+    }
+
     private infect(grid: Grid, removed: Set<number>, reserved: ReadonlySet<number>): Infection[] {
         const targets = new Map<number, Map<Sand, number[]>>();
         for (const from of removed) {
@@ -222,7 +263,10 @@ export class Board {
 
     afterInfection(grid: Grid, result: Resolution): Tile[] {
         const next = grid.slice();
-        for (const { at, color } of result.infections) next[at] = { ...next[at], color };
+        for (const { at, color } of result.infections) {
+            next[at] = { ...next[at], color };
+            if (this.config.directional) next[at].charge = Math.min(3,(grid[at].charge ?? 1)+1);
+        }
         for (const { at, kind } of result.creations) {
             next[at] = { ...next[at], special: kind };
         }

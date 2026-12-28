@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, UITransform, resources, Sprite, SpriteFrame, Texture2D, Rect } from 'cc';
+import { Color, Graphics, Label, Node, UITransform, resources, Sprite, SpriteFrame, Texture2D, Rect, TTFFont } from 'cc';
 
 /** Each node owns its frame; cached textures remain owned by resources. */
 export function surface(parent: Node, path: string, w: number, h: number): Node {
@@ -21,7 +21,6 @@ export function surface(parent: Node, path: string, w: number, h: number): Node 
 export const INK = '#573C2B';
 export const PAPER = '#FFFAEB';
 export const GREEN = '#206952';
-export const WOOD = '#BC8953';
 export const tint = (hex: string) => new Color().fromHEX(hex);
 
 export function item(parent: Node, name: string, x: number, y: number, w = 0, h = 0): Node {
@@ -50,20 +49,51 @@ export function dot(g: Graphics, x: number, y: number, radius: number, hex: stri
     g.fill();
 }
 
-export function label(parent: Node, name: string, x: number, y: number, size: number, width: number, height = size * 1.6): Label {
+let typeface: TTFFont | undefined;
+const pendingLabels = new Set<Label>();
+
+function applyTypeface(text: Label): void {
+    if (typeface) {
+        text.font = typeface;
+        return;
+    }
+    pendingLabels.add(text);
+    if (pendingLabels.size > 1) return;
+    resources.load('KuaiLe', TTFFont, (error, font) => {
+        if (!error) {
+            typeface = font;
+            for (const entry of pendingLabels) if (entry.isValid) entry.font = font;
+        }
+        pendingLabels.clear();
+    });
+}
+
+export function label(parent: Node, name: string, x: number, y: number, size: number, width: number, height = size * 1.6, system = false): Label {
     const node = item(parent, name, x, y, width, height);
     const text = node.addComponent(Label);
+    // A cached TTF can otherwise auto-size the node to the default label on creation.
+    text.overflow = Label.Overflow.SHRINK;
+    node.getComponent(UITransform)!.setContentSize(width, height);
+    text.enableWrapText = height >= size * 2;
+    text.fontFamily = 'Yuanti SC, YouYuan, PingFang SC, Microsoft YaHei, sans-serif';
+    if (!system) applyTypeface(text);
+    text.isBold = size >= 32;
     text.fontSize = size;
     text.lineHeight = Math.round(size * 1.25);
     text.horizontalAlign = Label.HorizontalAlign.CENTER;
     text.verticalAlign = Label.VerticalAlign.CENTER;
-    text.overflow = Label.Overflow.SHRINK;
     text.color = tint(INK);
     text.string = name;
     return text;
 }
 
-export interface Control { node: Node; title: Label; count?: Label; enabled(value: boolean): void }
+export interface Control {
+    node: Node;
+    title: Label;
+    count?: Label;
+    enabled(value: boolean): void;
+    lockInput(locked: boolean): void;
+}
 
 export function card(g: Graphics, w: number, h: number, dark = false): void {
     rect(g, -w / 2, -h / 2 - 8, w, h, '#70391129', 34);
@@ -75,23 +105,39 @@ export function button(parent: Node, text: string, x: number, y: number, w: numb
     primary = false, h = 76, icon?: string): Control {
     const g = graphics(parent, text, x, y, w, h);
     const glyph = icon ? surface(g.node, 'icons/' + icon, 62, 62) : undefined;
-    const title = label(g.node, text, 0, 2, icon ? 24 : h >= 100 ? 42 : h < 64 ? 24 : 30, w - 12, icon ? 32 : h - 8);
+    const decorated = primary && !icon && h >= 100 && w >= 4 * h;
+    // Keep the title between the two clusters of sand grains, even at three digits.
+    const titleWidth = w - (decorated ? 136 : 16);
+    const size = icon ? 27 : Math.round(h * (decorated ? .56 : primary ? .5 : .47));
+    const title = label(g.node, text, 0, 2, size, titleWidth, icon ? 36 : h - 8);
     title.isBold = true;
     const badge = icon ? graphics(g.node, '次数', 44, 30) : undefined;
-    const count = badge ? label(badge.node, '', 0, 1, 21, 42, 28) : undefined;
+    const count = badge ? label(badge.node, '', 0, 1, 21, 42, 28, true) : undefined;
     if (count) count.isBold = true;
     let active = true;
+    let locked = false;
     const draw = (pressed = false) => {
         g.clear();
         const lift = pressed ? -3 : 2;
-        const radius = icon ? 31 : h / 2;
-        const face = !active ? '#847662' : primary ? '#237A61' : PAPER;
-        const rim = !active ? '#655742' : primary ? '#155744' : '#CA955E';
-        rect(g, -w / 2, -h / 2 - 6, w, h, '#743B1D28', radius);
-        rect(g, -w / 2, -h / 2 - 2, w, h, rim, radius);
-        rect(g, -w / 2 + 2, -h / 2 + 4 + lift, w - 4, h - 5, face, radius);
-        rect(g, -w / 2 + 7, -h / 2 + 10 + lift, w - 14, h - 13, '#FFFFFF20', radius);
-        title.color = tint(primary ? '#FFFFFF' : INK);
+        const radius = icon ? 32 : h * .46;
+        const face = !active ? '#E6DDCE' : primary ? '#248367' : '#FFF2D6';
+        const rim = !active ? '#AE9981' : primary ? '#175942' : '#B47B47';
+        const edge = !active ? '#CDBCA7' : primary ? '#65C49B' : '#F5C983';
+        const left = -w / 2, base = -h / 2 + lift;
+        rect(g, left, -h / 2 - 8, w, h, '#743B1D28', radius);
+        rect(g, left, -h / 2 - 4, w, h, rim, radius);
+        rect(g, left + 2, base, w - 4, h - 1, edge, radius - 2);
+        rect(g, left + 5, base + 4, w - 10, h - 6, '#FFF8DB', radius - 5);
+        rect(g, left + 6, base + 5, w - 12, h - 10, face, radius - 6);
+        if (decorated && active) {
+            for (const side of [-1, 1]) {
+                const cx = side * (w / 2 - 52);
+                dot(g, cx, lift, 6, '#FFDF89');
+                dot(g, cx + side * 13, lift + 9, 3, '#FFF5CE');
+                dot(g, cx + side * 10, lift - 11, 2, '#FFF5CE');
+            }
+        }
+        title.color = tint(!active ? '#746453' : primary ? '#FFFCED' : INK);
         title.node.setPosition(0, lift + (icon ? -24 : 1));
         if (glyph && badge && count) {
             glyph.setPosition(0, lift + 14);
@@ -101,17 +147,50 @@ export function button(parent: Node, text: string, x: number, y: number, w: numb
         }
     };
     draw();
-    g.node.on(Node.EventType.TOUCH_START, () => { if (active) draw(true); });
+    g.node.on(Node.EventType.TOUCH_START, () => { if (active && !locked) draw(true); });
     g.node.on(Node.EventType.TOUCH_CANCEL, () => draw());
-    g.node.on(Node.EventType.TOUCH_END, () => { draw(); if (active) action(); });
-    return { node: g.node, title, count, enabled(value) { if (active !== value) { active = value; draw(); } } };
+    g.node.on(Node.EventType.TOUCH_END, () => { draw(); if (active && !locked) action(); });
+    return { node: g.node, title, count, lockInput(value) { locked = value; },
+        enabled(value) { if (active !== value) { active = value; draw(); } } };
 }
 
-export function wood(g: Graphics, w: number, h: number, tray = false): void {
-    rect(g, -w / 2, -h / 2 - 9, w, h + 4, '#54351E35', 33);
-    rect(g, -w / 2, -h / 2 - 5, w, h, '#A97F56', 31);
-    rect(g, -w / 2, -h / 2 + 1, w, h, WOOD, 31);
-    rect(g, -w / 2 + 11, -h / 2 + 11, w - 22, h - 22, '#F0CD9E', 23);
-    rect(g, -w / 2 + 17, -h / 2 + 15, w - 34, h - 32, tray ? '#8F694F' : '#95765B', 18);
-    surface(g.node, 'boards/atelier-frame', w, h);
+/** Paper cut-outs, drawn only when the viewport changes. */
+export function dunes(g: Graphics, w: number, h: number): void {
+    g.clear();
+    const left = -w / 2, bottom = -h / 2, unit = Math.min(w, h / 1.8);
+    rect(g, left, bottom, w, h, '#D2EDE7');
+    const ridge = (height: number, amplitude: number, phase: number, ink: string) => {
+        g.fillColor = tint(ink);
+        g.moveTo(left, bottom);
+        for (let i = 0; i <= 48; i++) {
+            const t = i / 48;
+            const wave = Math.cos(t * 5 + phase) + .22 * Math.sin(t * 9 + phase);
+            g.lineTo(left + w * t, bottom + h * height + unit * amplitude * wave);
+        }
+        g.lineTo(w / 2, bottom);
+        g.close();
+        g.fill();
+    };
+    dot(g, -.23 * w, .365 * h, .137 * unit, '#FFF3CC');
+    ridge(.825, .058, -.6, '#E8F6EB');
+    ridge(.72, .077, 1.4, '#F6F8E9');
+    ridge(.46, .115, .25, '#FFF7E6');
+    ridge(.21, .082, 1.8, '#FBEBCC');
+    ridge(.07, .05, -.4, '#F5DDB4');
+    for (let i = 0; i < 46; i++) {
+        const x = ((i * 37 % 47) / 47 - .5) * w;
+        const y = (i * 13 % 23) / 23 * .16 * h;
+        dot(g, x, bottom + y, unit * (.0015 + i % 3 * .001), i % 2 ? '#FFF8E0' : '#EBCFA3');
+    }
+}
+
+export function frame(g: Graphics, w: number, h: number, tray = false): void {
+    const x = -w / 2, y = -h / 2, radius = tray ? 44 : 30;
+    rect(g, x, y - 9, w, h, '#453C2520', radius);
+    rect(g, x, y - 5, w, h, tray ? '#759D92' : '#CEAB78', radius);
+    rect(g, x, y, w, h, '#FFFEF4', radius);
+    rect(g, x + 4, y + 3, w - 8, h - 9, tray ? '#B8DCD0' : '#FAE6BE', radius - 4);
+    const inset = tray ? 17 : 14;
+    rect(g, x + inset, y + inset, w - 2 * inset, h - 2 * inset, tray ? '#385C57' : '#B79160', radius - inset);
+    if (tray) rect(g, x + 18, y + 17, w - 36, h - 40, '#52766F', 24);
 }

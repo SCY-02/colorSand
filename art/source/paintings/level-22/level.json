@@ -1,0 +1,81 @@
+{
+  "id": 22,
+  "name": "大暑·向阳",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 78371,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sky",
+      "title": "天空",
+      "color": 2,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-22",
+      "maskId": 1,
+      "area": 93706
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-22",
+      "maskId": 2,
+      "area": 124127
+    },
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-22",
+      "maskId": 3,
+      "area": 240672
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-22",
+      "maskId": 4,
+      "area": 37985
+    }
+  ],
+  "garden": {
+    "beds": [
+      16,
+      18,
+      24,
+      30,
+      32
+    ],
+    "dye": 2
+  },
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

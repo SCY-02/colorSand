@@ -1,0 +1,61 @@
+{
+  "id": 12,
+  "name": "雨水·春鸭",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 60981,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-12",
+      "maskId": 1,
+      "area": 322168
+    },
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-12",
+      "maskId": 2,
+      "area": 140628
+    },
+    {
+      "id": "sun",
+      "title": "太阳",
+      "color": 1,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-12",
+      "maskId": 3,
+      "area": 77244
+    }
+  ],
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

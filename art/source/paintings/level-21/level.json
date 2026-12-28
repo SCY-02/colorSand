@@ -1,0 +1,71 @@
+{
+  "id": 21,
+  "name": "小暑·瓜棚",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 76632,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "sky",
+      "title": "天空",
+      "color": 2,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-21",
+      "maskId": 1,
+      "area": 144049
+    },
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-21",
+      "maskId": 2,
+      "area": 208929
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-21",
+      "maskId": 3,
+      "area": 52598
+    }
+  ],
+  "garden": {
+    "beds": [
+      16,
+      18,
+      24,
+      30,
+      32
+    ],
+    "dye": 2
+  },
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

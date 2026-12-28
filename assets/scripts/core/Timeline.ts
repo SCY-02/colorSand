@@ -25,9 +25,11 @@ export function turnCues(turn: Turn, final: Grid, isSwap: boolean): Cue[] {
         const speed = wave ? .69 : 1;
         const push = (kind: CueKind, phase: Phase, seconds: number, grid: Grid) =>
             cues.push({ kind, phase, seconds: seconds * speed, grid, round, wave });
-        if (round.resolution.infections.length) push('tint', Phase.Infection, .20, round.before);
-        push('crumble', Phase.Crumble, .18, round.tinted);
-        push('sand', Phase.Sand, .035, round.tinted);
+        if (round.resolution.infections.length) push('tint', Phase.Infection, .40, round.before);
+        push('crumble', Phase.Crumble, .29, round.tinted);
+        // Keep the mixer visible until both inputs arrive and the output lands.
+        const mixing = round.deposits.some(d=>d.recipe);
+        push('sand', Phase.Sand, mixing ? 1.45 / speed : .035, round.tinted);
         push('fall', Phase.Gravity, .22, round.after);
         push('refill', Phase.Refill, .08, round.after);
         push('chain', Phase.Chain, .025, round.after);

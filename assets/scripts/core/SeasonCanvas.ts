@@ -1,10 +1,26 @@
 import { PAINTINGS } from './SeasonData';
 import { Region } from './Levels';
+import { HEX, RECIPES } from './Palette';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 const PALETTE_BYTES = 768;
 
-function pixels(encoded: string): Uint8Array {
+// Build once per picture, never per animation frame. Lift and darken all three
+// channels together so highlights and shadows stay in the same pigment family.
+function tones(region: Region): Uint8Array {
+    const hex = region.recipe ? RECIPES[region.recipe].hex : HEX[region.color];
+    const rgb = [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+    const ramp = new Uint8Array(256 * 3);
+    const mid = rgb[0]*.25 + rgb[1]*.55 + rgb[2]*.20;
+    for (let i=0;i<256;i++) {
+        const shade = .27 + .73 * Math.min(1,i/mid);
+        const light = .62 * Math.max(0,(i-mid)/(255-mid));
+        rgb.forEach((value,k)=>{ ramp[i*3+k] = Math.round(value*shade+(255-value)*light); });
+    }
+    return ramp;
+}
+
+export function pixels(encoded: string): Uint8Array {
     const bytes = new Uint8Array(Math.floor(encoded.length * 3 / 4));
     let word = 0, bits = 0, target = 0;
     for (const char of encoded) {
@@ -26,11 +42,12 @@ export class SeasonCanvas {
     private readonly buffer: Uint8Array;
 
     static forRegions(regions: readonly Region[], width: number, height: number): SeasonCanvas | undefined {
-        const encoded = PAINTINGS[regions.map(region => region.id).join(',')];
-        if (encoded) return new SeasonCanvas(pixels(encoded), width, height);
+        const encoded = PAINTINGS[regions[0]?.artwork ?? regions.map(region => region.id).join(',')];
+        if (encoded) return new SeasonCanvas(pixels(encoded), width, height, regions);
     }
 
-    private constructor(data: Uint8Array, private readonly cellsWide: number, cellsHigh: number) {
+    private constructor(data: Uint8Array, private readonly cellsWide: number, cellsHigh: number, regions: readonly Region[]) {
+        const ramps = regions.map(tones);
         const cells = cellsWide * cellsHigh;
         this.mask = data.slice(PALETTE_BYTES, PALETTE_BYTES + cells);
         this.width = cellsWide * 2;
@@ -45,33 +62,53 @@ export class SeasonCanvas {
             const edge = ((x & 1) === 0 && x > 0 && this.mask[cell - 1] !== id) ||
                 ((y & 1) === 0 && y > 0 && this.mask[cell - cellsWide] !== id);
             const pigment = data[PALETTE_BYTES + cells + at] * 3;
-            const light = (data[pigment] * .25 + data[pigment + 1] * .55 + data[pigment + 2] * .2 - 164) * .36;
-            const tone = Math.min(255, 228 + light - (edge ? 30 : 0));
+            const luminance = data[pigment] * .25 + data[pigment + 1] * .55 + data[pigment + 2] * .2;
+            const light = (luminance - 164) * .36;
+            const lip = ((x & 1) && x+1 < this.width && this.mask[cell+1] !== id) ||
+                ((y & 1) && y+1 < this.height && this.mask[cell+cellsWide] !== id);
+            const tone = Math.min(255, 228 + light - (edge ? 42 : 0) + (lip ? 24 : 0));
             const p = at * 4;
-            this.color[p] = data[pigment];
-            this.color[p + 1] = data[pigment + 1];
-            this.color[p + 2] = data[pigment + 2];
+            const depth = Math.round(Math.max(0, Math.min(255, luminance +
+                12 * (.5 - y / this.height) - (edge ? 9 : 0) + (lip ? 7 : 0))));
             // Mask zero is preprinted scenery. Only the target pigments
             // start unfilled, with a faint wash to indicate the sand color.
             for (let channel = 0; channel < 3; channel++) {
-                const ink = this.color[p + channel];
-                this.outline[p + channel] = id ? tone * .84 + ink * .16 : ink;
+                const ink = id ? ramps[id-1][depth*3+channel] :
+                    Math.round(data[pigment+channel]*.82 + luminance*.18);
+                this.color[p+channel] = ink;
+                this.outline[p + channel] = id ? tone * .77 + ink * .23 : ink;
             }
             this.color[p + 3] = this.outline[p + 3] = 255;
         }
     }
 
-    render(sand: Uint8Array): Uint8Array {
+    render(sand: Uint8Array, relief = false, hiddenAfter = Infinity): Uint8Array {
         const output = this.buffer;
         for (let y = 0; y < this.height; y++) {
             const row = (y >> 1) * this.cellsWide;
             for (let x = 0; x < this.width; x++) {
-                const sample = sand[row + (x >> 1)] ? this.color : this.outline;
+                const cell = row + (x >> 1);
+                const sample = sand[cell] ? this.color : this.outline;
                 const at = (y * this.width + x) * 4;
+                if (this.mask[cell] > hiddenAfter) {
+                    const paper = 226 + (cell*13+at)%11;
+                    output[at]=paper; output[at+1]=paper-14; output[at+2]=paper-39; output[at+3]=255;
+                    continue;
+                }
                 output[at] = sample[at];
                 output[at + 1] = sample[at + 1];
                 output[at + 2] = sample[at + 2];
                 output[at + 3] = 255;
+                if (relief && sand[cell]) {
+                    // Only shade exposed slopes. Flat sand keeps the original pigment.
+                    const left = x < 2 || !sand[cell-1], right = x >= this.width-2 || !sand[cell+1];
+                    const light = Number(left)+Number(!sand[cell-this.cellsWide]);
+                    const shade = Number(right)+Number(!sand[cell+this.cellsWide]);
+                    if (light !== shade) for (let k=0;k<3;k++) {
+                        const value = sample[at+k];
+                        output[at+k] = light>shade ? value+(255-value)*.115 : value*.85;
+                    }
+                }
             }
         }
         return output;

@@ -1,0 +1,81 @@
+{
+  "id": 20,
+  "name": "夏至·荷鲤",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 74893,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-20",
+      "maskId": 1,
+      "area": 148182
+    },
+    {
+      "id": "ground",
+      "title": "草地",
+      "color": 3,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-20",
+      "maskId": 2,
+      "area": 306393
+    },
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-20",
+      "maskId": 3,
+      "area": 212462
+    },
+    {
+      "id": "fish",
+      "title": "小鱼",
+      "color": 4,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-20",
+      "maskId": 4,
+      "area": 17133
+    }
+  ],
+  "garden": {
+    "beds": [
+      16,
+      18,
+      24,
+      30,
+      32
+    ],
+    "dye": 2
+  },
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

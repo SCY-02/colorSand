@@ -2,19 +2,20 @@
   "id": 8,
   "name": "枫林小鹿",
   "tip": "先铺满天空，再为枫林和小鹿上色。",
-  "steps": 31,
+  "steps": 37,
   "weights": [
     4,
     4,
     4,
-    1.8,
-    1.7,
+    2.6,
+    2.4,
     1
   ],
   "columns": 7,
   "rows": 7,
   "seed": 54025,
   "infection": true,
+  "directional": true,
   "specials": true,
   "tools": {
     "undo": 3,

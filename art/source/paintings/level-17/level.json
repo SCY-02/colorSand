@@ -1,0 +1,71 @@
+{
+  "id": 17,
+  "name": "立夏·庭猫",
+  "tip": "顺着滑动方向调色，完成首层送调色瓶",
+  "steps": 42,
+  "weights": [
+    4,
+    4,
+    4,
+    3,
+    2,
+    1
+  ],
+  "columns": 7,
+  "rows": 7,
+  "seed": 69676,
+  "infection": true,
+  "directional": true,
+  "specials": true,
+  "tools": {
+    "undo": 3,
+    "hint": 8,
+    "paint": 5,
+    "shuffle": 3
+  },
+  "regions": [
+    {
+      "id": "flowers",
+      "title": "花朵",
+      "color": 0,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-17",
+      "maskId": 1,
+      "area": 77285
+    },
+    {
+      "id": "water",
+      "title": "海水",
+      "color": 2,
+      "units": 24,
+      "stage": 0,
+      "artwork": "term-17",
+      "maskId": 2,
+      "area": 111979
+    },
+    {
+      "id": "cat",
+      "title": "小猫",
+      "color": 4,
+      "units": 18,
+      "stage": 1,
+      "artwork": "term-17",
+      "maskId": 3,
+      "area": 129332
+    }
+  ],
+  "garden": {
+    "beds": [
+      16,
+      18,
+      24,
+      30,
+      32
+    ],
+    "dye": 0
+  },
+  "width": 1024,
+  "height": 768,
+  "backgroundId": 0
+}

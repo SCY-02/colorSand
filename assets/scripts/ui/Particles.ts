@@ -1,15 +1,15 @@
 import { Color, Graphics, Node } from 'cc';
-import { COLORS, HEX, Sand } from '../core/Palette';
+import { HEX, RECIPES } from '../core/Palette';
 import { Quality } from '../core/Save';
 import { graphics, tint } from './Ui';
 
 const CAP: Record<Quality, number> = { low: 360, medium: 1100, high: 3000 };
-const DENSITY: Record<Quality, number> = { low: 10, medium: 22, high: 36 };
-const STRIDE = 10;
+const DENSITY: Record<Quality, number> = { low: 16, medium: 36, high: 58 };
+const STRIDE = 12;
 const SETTLE = .19;
 const fallTime = (distance: number) => .12 + Math.sqrt(Math.max(24, distance) / 1750);
 export const jarArrival = fallTime(370);
-const shades = HEX.map(hex => {
+const shades = [...HEX, RECIPES.cyan.hex, RECIPES.lime.hex].map(hex => {
     const c = tint(hex);
     return [c, new Color(Math.min(255, c.r + 32), Math.min(255, c.g + 32), Math.min(255, c.b + 32), 235)];
 });
@@ -25,7 +25,8 @@ export class Particles {
 
     clear(): void { this.count = 0; this.surface.clear(); }
 
-    pour(x: number, y: number, c: Sand, target: () => readonly [number, number], delay = 0, streams = 1): number {
+    pour(x: number, y: number, c: number, target: () => readonly [number, number], delay = 0, streams = 1,
+        pipe?: readonly [number,number]): number {
         const limit = CAP[this.quality];
         const density = DENSITY[this.quality] * Math.min(7, streams);
         let arrival = 0;
@@ -33,17 +34,24 @@ export class Particles {
             const p = this.count++ * STRIDE;
             const g = this.buffer;
             const [tx, ty] = target();
-            g[p] = x + (Math.random() - .5) * 48;
-            g[p + 1] = y + (Math.random() - .5) * 30;
+            const phase = i/density;
+            const radius = (delay ? 14 : 39)*(1-phase*.94);
+            const along = (2*Math.random()-1)*radius;
+            const edge = i%4<2 ? radius : -radius;
+            g[p] = x + (i%2 ? edge : along);
+            g[p + 1] = y + (i%2 ? along : edge);
             g[p + 2] = tx;
             g[p + 3] = ty;
-            const stagger = i / density * (streams > 1 ? .23 : .17) + Math.random() * .025;
+            const stagger = phase * .24 + Math.random() * .018;
             g[p + 4] = -delay - stagger;
             g[p + 5] = c;
             g[p + 6] = 1.3 + Math.random() * 2.6;
             g[p + 7] = fallTime(y - ty);
-            g[p + 8] = (Math.random() - .5) * 39;
+            g[p + 8] = (Math.random() - .5) * 28;
             g[p + 9] = i % 4 === 0 ? 1 : 0;
+            g[p+10] = pipe?.[0] ?? 0;
+            g[p+11] = pipe?.[1] ?? 0;
+            if (pipe) g[p+7] += .32;
             if (i === 0) arrival = delay + stagger + g[p + 7];
         }
         return arrival;
@@ -64,7 +72,7 @@ export class Particles {
                 g.copyWithin(p, last, last + STRIDE);
             }
         }
-        for (const c of COLORS) for (let v = 0; v < 2; v++) {
+        for (let c=0;c<shades.length;c++) for (let v = 0; v < 2; v++) {
             this.surface.fillColor = shades[c][v];
             let paths = 0;
             for (let i = 0; i < this.count; i++) {
@@ -72,10 +80,16 @@ export class Particles {
                 if (g[p + 5] !== c || g[p + 9] !== v || g[p + 4] < 0) continue;
                 const t = Math.min(1, g[p + 4] / g[p + 7]);
                 const bounce = Math.max(0, (g[p + 4] - g[p + 7]) / SETTLE);
-                const steer = t * t * (3 - 2 * t);
-                const x = g[p] + (g[p + 2] - g[p]) * steer + g[p + 8] * (Math.sin(Math.PI * t) + bounce * .62);
-                const y = g[p + 1] + (g[p + 3] - g[p + 1]) * t * t +
-                    10 * Math.sin(Math.PI * t) + (13 + Math.abs(g[p + 8]) * .4) * 4 * bounce * (1 - bounce);
+                const steer = t*t*(3-2*t);
+                let x = g[p] + (g[p + 2] - g[p]) * steer + g[p + 8] * (Math.sin(Math.PI * t) + bounce * .62);
+                let y = g[p + 1] + (g[p + 3] - g[p + 1]) * t * t +
+                    (4 + Math.abs(g[p + 8]) * .23) * 4 * bounce * (1 - bounce);
+                if (g[p+10] && t<1) {
+                    const drop = Math.min(1,t/.58), run = Math.max(0,Math.min(1,(t-.58)/.18));
+                    const exit = Math.max(0,(t-.76)/.24);
+                    x = g[p]*(1-drop)+g[p+10]*(run-exit)+g[p+2]*exit;
+                    y = g[p+1]+(g[p+11]-g[p+1])*drop*drop+(g[p+3]-g[p+11])*exit*exit;
+                }
                 const size = g[p + 6] * (1 - bounce * .78);
                 const streak = bounce ? 1 : 1 + t * t * (v ? 2.6 : 1.2);
                 this.surface.rect(x - size / 2, y, size, size * streak);

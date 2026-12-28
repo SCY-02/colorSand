@@ -1,9 +1,10 @@
 import { Graphics, Node, Rect, resources, Sprite, SpriteFrame, Texture2D } from 'cc';
-import { Grid, Move, Resolution, Special, Tile } from '../core/Board';
+import { Field, Grid, Move, Resolution, Special, Tile } from '../core/Board';
 import { GAME_LAYOUT } from '../core/Layout';
 import { HEX, Sand } from '../core/Palette';
 import { Cue } from '../core/Timeline';
-import { dot, graphics, item, rect, tint, wood } from './Ui';
+import { SandSurface } from './SandSurface';
+import { dot, frame, graphics, item, rect, tint } from './Ui';
 
 const FILE = ['red', 'yellow', 'blue', 'green', 'orange', 'purple'];
 const ease = (t: number) => 1 - (1 - t) ** 3;
@@ -50,6 +51,7 @@ export function sandBadge(g: Graphics, x: number, y: number, size: number, c: Sa
 }
 
 export class TileArt {
+    readonly surfaces: SandSurface[] = [];
     readonly frames: (SpriteFrame | undefined)[] = [];
     readonly specials: Partial<Record<Special, SpriteFrame[]>> = {};
     private destroyed = false;
@@ -81,6 +83,7 @@ export class TileArt {
 
     destroy(): void {
         this.destroyed = true;
+        this.surfaces.forEach(surface => surface.destroy());
         for (const frame of this.frames) frame?.destroy();
         for (const atlas of Object.values(this.specials)) atlas.forEach(frame => frame.destroy());
     }
@@ -99,16 +102,20 @@ export class BoardView {
     readonly side: number;
     private readonly pieces: Piece[];
     private readonly overlays: Graphics;
+    private readonly fieldLayer: Graphics;
+    private readonly garden: Graphics;
 
     constructor(parent: Node, readonly columns: number, readonly rows: number, private readonly art: TileArt) {
         const w = GAME_LAYOUT.width;
         this.root = item(parent, '三消棋盘', 0, GAME_LAYOUT.boardY, w, w);
         this.side = (w - 59) / Math.max(columns, rows);
-        const g = graphics(this.root, '橡木托盘');
-        wood(g, w, w, true);
+        const g = graphics(this.root, '青瓷砂盘');
+        frame(g, w, w, true);
         for (let at = 0; at < rows * columns; at++) {
             const [x, y] = this.position(at);
-            rect(g, x - this.side / 2 + 2, y - this.side / 2 + 2, this.side - 4, this.side - 4, '#533B2A', 15);
+            const s = this.side - 3;
+            rect(g, x - s / 2, y - s / 2, s, s, '#345650', 17);
+            rect(g, x - s / 2 + 1, y - s / 2, s - 2, s - 4, '#41635C', 16);
         }
         this.pieces = Array.from({ length: columns * rows }, (_, at) => {
             const node = item(this.root, '砂块 ' + at, 0, 0, this.side, this.side);
@@ -117,7 +124,27 @@ export class BoardView {
             sprite.sizeMode = Sprite.SizeMode.CUSTOM;
             return { node, sprite, fallback };
         });
+        this.fieldLayer = graphics(this.root, '棋盘机关');
         this.overlays = graphics(this.root, '消除与侵染提示');
+        this.garden = graphics(this.root, '花圃');
+    }
+
+    beds(cells: number[], dye: Sand, growth: number): void {
+        const g = this.garden;
+        g.clear();
+        const leaf = [-1,-1,-.65,.45,-.1,.9,1,1,.7,-.3,.28,-.7];
+        for (const at of cells) {
+            const [cx,cy] = this.position(at);
+            const x = cx-this.side*.3, y = cy+this.side*.29;
+            dot(g,x,y-1,16,'#634024');
+            dot(g,x,y,15,IVORY);
+            dot(g,x,y,12,HEX[dye]);
+            if (growth===2) polygon(g,x,y,11,rays(6,.65),IVORY);
+            else {
+                polygon(g,x+2,y+1,7,leaf,'#215936');
+                if (growth) polygon(g,x-4,y+1,6,leaf.map((v,i)=>i%2?v:-v),'#EBFFB4');
+            }
+        }
     }
 
     position(at: number): [number, number] {
@@ -134,19 +161,59 @@ export class BoardView {
                 this.outline(x, y, (at === selected || move?.a === at || move?.b === at) ? '#FFFBDA' : '#FFFFFFBB', pulse);
             }
         });
+        if (move && preview) {
+            const [x,y] = this.position(move.a), [tx,ty] = this.position(move.b);
+            const dx = (tx-x)/this.side, dy = (ty-y)/this.side;
+            const arrow: number[] = [];
+            for (const [u,v] of [[1,0],[-.4,.82],[-.18,.32],[-1,.32],[-1,-.32],[-.18,-.32],[-.4,-.82]]) {
+                arrow.push(u*dx-v*dy,u*dy+v*dx);
+            }
+            polygon(this.overlays,(x+tx)/2,(y+ty)/2,this.side*.25,arrow,'#623C25');
+            polygon(this.overlays,(x+tx)/2,(y+ty)/2,this.side*.18,arrow,IVORY);
+        }
         if (preview) for (const hit of preview.infections) {
             const [x, y] = this.position(hit.at);
             sandBadge(this.overlays, x + this.side * .25, y + this.side * .25, this.side * .44, hit.color);
         }
     }
 
+    showField(grid: Grid, field: Field): void {
+        const g = this.fieldLayer, s = this.side;
+        g.clear();
+        grid.forEach((tile,at)=>{
+            const [x,y] = this.position(at);
+            if (field.light === Math.floor(at/this.columns)) {
+                rect(g,x-s/2,y-s*.48,s,s*.96,'#FFEFB94C',5);
+                this.outline(x,y,'#FFEF99',1,g);
+                polygon(g,x-s*.29,y+s*.29,s*.125,rays(4,.4),IVORY);
+            }
+            if (tile.color === field.guard) {
+                this.outline(x,y,'#C9FFFA',.5,g);
+                polygon(g,x-s*.26,y+s*.26,s*.16,[-1,1,1,1,.86,-.24,0,-1,-.86,-.24],IVORY);
+            }
+            if (field.vines?.includes(at)) {
+                for (const dy of [-1,1]) {
+                    polygon(g,x,y,s,[-.45,.12*dy,-.45,.21*dy,.45,-.12*dy,.45,-.21*dy],'#305736');
+                    polygon(g,x+dy*s*.26,y+s*.11,s*.16,STAMPS[3],'#BDEA77');
+                }
+            }
+        });
+    }
+
     draw(cue: Cue, t: number, move?: Move, recolored?: number, newTile?: Tile): void {
         this.overlays.clear();
         const round = cue.round;
+        let used = 0;
+        const surface = () => {
+            const pool = this.art.surfaces;
+            if (used === pool.length) pool.push(new SandSurface());
+            return pool[used++];
+        };
         const slide = (cue.kind === 'swap' || cue.kind === 'return') && move;
         cue.grid.forEach((tile, at) => {
             let [x, y] = this.position(at);
             let scale = 1;
+            let animated: SpriteFrame | undefined;
             if (slide && (at === slide.a || at === slide.b)) {
                 const [tx, ty] = this.position(at === slide.a ? slide.b : slide.a);
                 x += (tx - x) * ease(t);
@@ -160,13 +227,14 @@ export class BoardView {
                 const hit = round.resolution.infections.find(hit => hit.at === at);
                 if (hit) {
                     const [sx, sy] = this.position(hit.from);
-                    if (t > .64) tile = round.tinted[at];
-                    if (t < .8) sandBadge(this.overlays, x + (sx - x) * (.5 - .625 * t),
-                        y + (sy - y) * (.5 - .625 * t), this.side * (.31 + .19 * t), hit.color);
+                    animated = surface().draw(tile.color,t,Math.sign(sx-x),Math.sign(y-sy),
+                        round.before[hit.from].color,hit.color);
                 }
             }
             if (round && (cue.kind === 'crumble' || cue.kind === 'sand') && round.resolution.removed.includes(at)) {
-                scale = cue.kind === 'sand' ? 0 : t < .34 ? 1 + .21 * t : Math.max(0, 1.07 * (1 - (t - .34) / .66));
+                if (cue.kind === 'sand') scale = 0;
+                else if (tile.special) scale = 1-t*t;
+                else animated = surface().draw(tile.color,t);
             }
             if (round && cue.kind === 'fall') {
                 const fall = round.falls.find(f => f.to === at);
@@ -177,7 +245,7 @@ export class BoardView {
             }
             if (round && cue.kind === 'refill' && round.falls.some(f => f.to === at)) scale = 1 + .065 * Math.sin(t * Math.PI);
             if (cue.kind === 'shuffle') scale = .65 + .35 * ease(t);
-            this.piece(at, tile, x, y, scale);
+            this.piece(at, tile, x, y, scale, animated);
         });
         if (round && cue.kind === 'crumble') for (const at of round.resolution.removed) {
             const tile = round.before[at];
@@ -186,13 +254,22 @@ export class BoardView {
         }
     }
 
-    private piece(at: number, tile: Tile, x: number, y: number, scale: number): void {
+    private piece(at: number, tile: Tile, x: number, y: number, scale: number, animated?: SpriteFrame): void {
         const piece = this.pieces[at];
         piece.node.active = scale > 0;
         if (!scale) return;
         piece.node.setPosition(x, y);
         piece.node.setScale(scale, scale, 1);
-        const frame = tile.special ? this.art.specials[tile.special]?.[tile.color] : this.art.frames[tile.color];
+        if (tile.charge && !tile.special && !animated) {
+            const s = this.side*scale;
+            const g = this.overlays;
+            rect(g,x-s*.27,y-s*.37,s*.54,s*.09,INSET[tile.color],s*.045);
+            rect(g,x-s*.25,y-s*.35,s*.5*tile.charge/3,s*.05,'#FFF0AE',s*.025);
+            if (tile.charge===3) {
+                polygon(g,x,y,s,[.12,.43,.04,.25,.15,.27,.07,.05,.23,.32,.11,.30,.2,.43],INSET[tile.color]);
+            }
+        }
+        const frame = animated ?? (tile.special ? this.art.specials[tile.special]?.[tile.color] : this.art.frames[tile.color]);
         piece.sprite.node.active = !!frame;
         piece.fallback.node.active = !frame;
         if (frame) {
@@ -211,12 +288,12 @@ export class BoardView {
         }
     }
 
-    private outline(x: number, y: number, color: string, pulse: number): void {
+    private outline(x: number, y: number, color: string, pulse: number, g = this.overlays): void {
         const w = this.side * (.84 + .10 * pulse);
-        this.overlays.strokeColor = tint(color);
-        this.overlays.lineWidth = 3 + pulse * 2;
-        this.overlays.roundRect(x - w / 2, y - w / 2, w, w, 14);
-        this.overlays.stroke();
+        g.strokeColor = tint(color);
+        g.lineWidth = 3 + pulse * 2;
+        g.roundRect(x - w / 2, y - w / 2, w, w, 14);
+        g.stroke();
     }
 
     private sweep(at: number, kind: 'row' | 'column', c: Sand, t: number): void {

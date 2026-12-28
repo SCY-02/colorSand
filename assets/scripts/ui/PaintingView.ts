@@ -1,7 +1,7 @@
 import { Node, Rect, Sprite, SpriteFrame, Texture2D } from 'cc';
 import { Artwork, ART_HEIGHT, ART_WIDTH } from '../core/Artwork';
 import { Region } from '../core/Levels';
-import { graphics, item, wood } from './Ui';
+import { frame, graphics, item } from './Ui';
 
 export class PaintingView {
     readonly node: Node;
@@ -11,10 +11,17 @@ export class PaintingView {
     private readonly clock = 1 / 30;
     private elapsed = 0;
     private mask = false;
+    private visible = Infinity;
+
+    showLayers(count: number): void {
+        if (count === this.visible) return;
+        this.visible = count;
+        this.upload();
+    }
 
     constructor(parent: Node, readonly regions: readonly Region[], x: number, y: number, w: number, h: number) {
         this.node = item(parent, '沙画作品', x, y);
-        wood(graphics(this.node, '浅木画框'), w + 36, h + 38);
+        frame(graphics(this.node, '奶油色画框'), w + 36, h + 38);
         this.artwork = new Artwork(regions);
         const width = this.artwork.detailed?.width ?? ART_WIDTH;
         const height = this.artwork.detailed?.height ?? ART_HEIGHT;
@@ -36,7 +43,7 @@ export class PaintingView {
         this.upload();
     }
 
-    complete(): void { this.sync(this.regions.map(region => region.units)); }
+    complete(): void { this.visible = Infinity; this.sync(this.regions.map(region => region.units)); }
 
     drawMask(value: boolean): void {
         this.mask = value;
@@ -64,7 +71,7 @@ export class PaintingView {
     private upload(): void {
         const art = this.artwork;
         const detailed = art.detailed;
-        this.texture.uploadData(detailed ? (this.mask ? detailed.color : detailed.render(art.sand)) :
+        this.texture.uploadData(detailed ? (this.mask ? detailed.color : detailed.render(art.sand,true,this.visible)) :
             (this.mask ? art.tinted : art.pixels));
     }
 }
