@@ -10,6 +10,7 @@ import { COLORS, NAMES, RECIPES, Sand } from '../core/Palette';
 import { Quality } from '../core/Save';
 import { Cue, Timeline, turnCues } from '../core/Timeline';
 import { BoardView, sandBadge, TileArt } from './BoardView';
+import { SugarView } from './SugarView';
 import { JarView } from './JarView';
 import { PaintingView } from './PaintingView';
 import { jarArrival, Particles } from './Particles';
@@ -46,6 +47,7 @@ export class GameScreen {
     private readonly board: BoardView;
     private readonly jars: JarView[];
     private readonly jarGroup: Node;
+    private readonly sugar: SugarView;
     private readonly painting: PaintingView;
     private readonly particles: Particles;
     private readonly info: Label;
@@ -91,23 +93,27 @@ export class GameScreen {
         this.visualFilled = level.regions.map(() => 0);
         const heading = graphics(page, '工坊信息栏', 0, 651, 690, 120);
         this.header = heading.node;
-        card(heading, 690, 120);
+        card(graphics(this.header, '关卡与目标', -167, 0), 354, 112);
+        card(graphics(this.header, '步数与进度', 118, 0), 192, 116);
         const title = level.trial ? '试玩 · '+level.name : level.daily ? '每日追色 · 冬窗小猫' : '第 ' + level.id + ' 关 · ' + level.name;
         label(this.header, title, -169, 25, 32, 323, 43).isBold = true;
-        this.info = label(this.header, '', 108, 24, 34, 206, 46);
+        this.info = label(this.header, '', 94, 15, 56, 115, 72);
+        label(this.header, '步', 170, 12, 25, 45, 40);
         this.info.isBold = true;
-        this.progress = label(this.header, '', 170, -23, 24, 82);
+        this.progress = label(this.header, '', 174, -32, 20, 68);
         this.progress.color = tint(GREEN);
-        this.progressBar = graphics(this.header, '完成进度', 65, -23);
-        const pause = this.control(this.header, '设置', 272, 0, 91, () => this.pause(), true, 84);
+        this.progressBar = graphics(this.header, '完成进度', 90, -32);
+        const pause = this.control(this.header, '设置', 284, 0, 106, () => this.pause(), true, 84);
         pause.title.string = '暂停';
         this.board = new BoardView(page, level.columns, level.rows, art);
         this.jarGroup = item(page, '暂存罐组', 0, 0);
         const rack = graphics(this.jarGroup, '储砂木托', 0, L.jarY - 51);
-        card(rack, 672, 36);
+        rect(rack, -336, -8, 672, 16, '#A77D5850', 8);
+        rect(rack, -336, -3, 672, 13, '#FFE8C4', 6);
         this.jars = COLORS.map(c => new JarView(this.jarGroup, c));
         this.painting = new PaintingView(page, level.regions, 0, L.paintingY, L.paintingWidth, L.paintingHeight);
-        if (level.trial === 'pipe') this.pipe = graphics(this.painting.node,'蓝砂分流阀',0,128);
+        this.sugar = new SugarView(page);
+        if (level.mechanics?.pipe) this.pipe = graphics(this.painting.node,'蓝砂分流阀',0,128);
         if (level.trial === 'blend') {
             this.mixers = [RECIPES.cyan,RECIPES.lime].map((recipe,i)=>{
                 const pot = graphics(this.painting.node, recipe.name+'调色瓶', i ? 77 : -77, 132, 140, 54);
@@ -125,6 +131,9 @@ export class GameScreen {
         }
         this.goals = label(this.header, '', -169, -23, 25, 328, 38);
         this.goals.color = tint(GREEN);
+        if (level.regions.length === 1) {
+            sandBadge(graphics(this.goals.node, '目标砂块'), -51, 0, 35, level.regions[0].color);
+        }
         this.footer = item(page, '工具区', 0, 0);
         const tip = level.garden ? '用' + NAMES[level.garden.dye] + '砂侵染芽格两次，开花送调色瓶' :
             level.id === 1 ? '滑动交换，让三个同色砂块连成一线' : level.tip;
@@ -132,7 +141,7 @@ export class GameScreen {
         rect(strip, -342, -20, 684, level.daily ? 73 : 40, '#FFFAEBEB', 20);
         this.notes = label(this.footer, level.daily ? '完成画作后，每剩一步加 50 分' : tip, 0, -599, 25, 670, 36);
         this.notes.enableWrapText = false;
-        if (level.trial === 'guard' || level.trial === 'pipe' || level.trial === 'blend') {
+        if (level.trial === 'guard' || level.mechanics?.pipe || level.trial === 'blend') {
             this.notes.color = tint(GREEN);
             this.notes.node.on(Node.EventType.TOUCH_END,()=>{
                 if (!this.game.switchTrial()) return;
@@ -151,7 +160,7 @@ export class GameScreen {
             this.renderChase();
         }
         this.particles = new Particles(page);
-        this.controls = TOOL_NAMES.map(([key, name], i) => this.control(this.footer, name, (i - 1.5) * 172, -673, 151,
+        this.controls = TOOL_NAMES.map(([key, name], i) => this.control(this.footer, name, (i - 1.5) * 172, -673, 94,
             () => this.tool(key), true, 92, key));
         this.connectInput();
         this.renderLedger(this.displayed);
@@ -166,13 +175,16 @@ export class GameScreen {
 
     resize(height: number): void {
         this.layout = workshopLayout(height, !!this.game.chase);
-        const { offset, boardY, paintingWidth, paintingY } = this.layout;
+        const { offset, boardY, paintingWidth, paintingHeight, paintingY } = this.layout;
         this.header.setPosition(0, 651 + offset);
         this.footer.setPosition(0, -offset);
         if (this.reveal >= 0 || this.game.phase === Phase.Won) return;
         this.board.root.setPosition(0, boardY);
         this.jarGroup.setPosition(0, offset);
         this.painting.node.setPosition(0, paintingY);
+        const room = Math.min(134, 370 - paintingWidth/2);
+        this.sugar.node.setPosition(370-room/2, paintingY-paintingHeight/2+room/2);
+        this.sugar.node.setScale(room/132, room/132, 1);
         const scale = paintingWidth / L.paintingWidth;
         this.painting.node.setScale(scale, scale, 1);
     }
@@ -181,6 +193,8 @@ export class GameScreen {
         if (this.destroyed || this.background || this.game.phase === Phase.Paused) return;
         dt = Math.min(.1, Math.max(dt, 0));
         this.time += dt;
+        const pulse = this.game.steps < 5 ? 1 + .045 * Math.sin(this.time * 4) : 1;
+        this.info.node.setScale(pulse,pulse,1);
         this.timeline?.tick(dt);
         for (let i = this.sandSounds.length - 1; i >= 0; i--) {
             const cue = this.sandSounds[i];
@@ -204,6 +218,7 @@ export class GameScreen {
         if (deposit) this.painting.target(this.visualFilled);
         if (completedRegion && this.reveal < 0) this.audio.play('region');
         this.painting.step(dt);
+        this.sugar.step(dt,this.game.phase,this.game.steps);
         this.particles.quality = this.actions.quality();
         this.particles.step(dt);
         for (const jar of this.jars) jar.step(dt);
@@ -239,6 +254,7 @@ export class GameScreen {
         this.pending.length = 0;
         this.sandSounds.length = 0;
         this.particles.clear();
+        this.sugar.destroy();
         this.painting.destroy();
     }
 
@@ -336,8 +352,6 @@ export class GameScreen {
     }
 
     private begin(turn: Turn, move?: Move, recolor?: number): void {
-        const grew = this.game.level.garden && turn.rounds[0]?.resolution.infections.some(hit =>
-            this.game.level.garden!.beds.includes(hit.at) && turn.moved[hit.from].color === this.game.level.garden!.dye);
         this.updateControls();
         const cues = turnCues(turn, this.game.grid, !!move);
         this.timeline = new Timeline(cues, cue => this.enter(cue), (cue, t) => {
@@ -349,7 +363,11 @@ export class GameScreen {
             this.renderLedger(this.game.ledger.state);
             this.renderChase();
             const chase = this.game.chase;
-            if (grew) this.notes.string = this.game.growth === 2 ? '花圃已盛开' : '花芽长大了，再浇一次就开花';
+            if (turn.grew && this.game.growth === 2) this.notes.string = '花圃已盛开 · 调色瓶 +1';
+            if (this.pipe && turn.rounds.some(round => round.abilities.length)) {
+                this.notes.string = turn.rounds.flatMap(round => round.abilities.map(a =>
+                    a.special === 'row' ? '天空送横消' : '湖面送竖消')).join(' · ');
+            }
             if (chase && turn.valid && move) {
                 this.notes.string = chase.streak ? '+' + Math.min(3, chase.streak) * 100 + ' 分' +
                     (chase.streak % 3 === 0 ? '　调色瓶 +1' : '　连中三次送调色瓶') : '未命中，下一步重新连击';
@@ -371,9 +389,11 @@ export class GameScreen {
             if (cue.wave) this.notes.string = '连锁 ' + (cue.wave + 1) + ' 波';
         }
         if (cue.kind === 'crumble' && cue.round) {
-            if (this.game.level.trial === 'ivy') {
+            if (this.game.level.mechanics?.vines) {
                 this.board.showField(cue.grid,{vines:cue.round.vinesAfter});
             }
+            if (cue.round.resolution.removed.some(i => cue.round!.before[i].charge === 3)) this.sugar.react(2);
+            else if (cue.wave || cue.round.resolution.creations.length) this.sugar.react(1);
             this.emit(cue.round);
             this.audio.play('sand');
             if (this.actions.debug()) console.info('[彩砂物语] 消除结算', { round: (cue.wave ?? 0) + 1,
@@ -453,9 +473,10 @@ export class GameScreen {
             this.paint = undefined;
             this.clearPreview();
             this.renderBoard();
-            this.renderLedger(model.ledger.state);
+            this.sugar.react(0);
+            this.renderLedger(model.ledger.state,true);
             this.renderChase();
-            this.notes.string = '已撤销，可以试试另一种交换';
+            if (!this.pipe && !model.level.garden) this.notes.string = '已撤销，可以试试另一种交换';
             return;
         }
         if (model.phase !== Phase.Ready) return;
@@ -490,8 +511,9 @@ export class GameScreen {
         const group = this.palette = item(this.footer, '调色选择', 0, 78);
         const backing = graphics(group, '调色瓶托盘', 0, -650);
         card(backing, 694, 98);
-        COLORS.forEach(c => {
-            const control = this.control(group, NAMES[c], (c - 2.5) * 100 - 16, -650, 85, () => {
+        const colors = COLORS.filter(c => !this.game.level.mechanics?.mixOnly?.includes(c));
+        colors.forEach((c, index) => {
+            const control = this.control(group, NAMES[c], (index - (colors.length - 1) / 2) * 100 - 16, -650, 85, () => {
                 if (this.game.phase !== Phase.Ready) return;
                 this.paint = c;
                 this.closePalette();
@@ -549,6 +571,7 @@ export class GameScreen {
     private win(): void {
         this.actions.won(this.game.dailyScore);
         this.actions.vibrate();
+        this.header.active = false;
         this.reveal = 0;
         if (this.pipe) this.pipe.node.active = false;
         this.controls.forEach(control => { control.node.active = false; });
@@ -561,13 +584,18 @@ export class GameScreen {
         if (this.pending.length) return;
         const previous = this.reveal;
         this.reveal += dt;
+        if (previous < .52 && this.reveal >= .52) this.sugar.node.active = false;
+        if (previous < 1.36 && this.reveal >= 1.36) {
+            this.sugar.node.active = true;
+            this.sugar.celebrate();
+        }
         if (previous < .25 && this.reveal >= .25) this.audio.play('win');
         if (this.reveal < .52) return;
         const t = Math.min(1, (this.reveal - .52) / .88);
         const eased = t*t*(3-2*t);
         this.board.root.setPosition(0, this.layout.boardY + eased * 1050);
         this.jarGroup.setPosition(0, this.layout.offset + eased * 1050);
-        this.painting.node.setPosition(0, this.layout.paintingY + eased * (190 - this.layout.paintingY));
+        this.painting.node.setPosition(0, this.layout.paintingY + eased * (156 - this.layout.paintingY));
         const initialScale = this.layout.paintingWidth / L.paintingWidth;
         const scale = initialScale + (1.56 - initialScale) * eased;
         this.painting.node.setScale(scale, scale, 1);
@@ -576,6 +604,12 @@ export class GameScreen {
             sweep.clear();
             const p = Math.max(0, Math.min(1,(this.reveal-1.16)/.94));
             const front = (p*p*(3-2*p)-.5)*550;
+            // A narrow moving glint clipped to the image. The visual grains never enter the ledger.
+            for (let row = -138; row < 140; row += 4) {
+                const x = front - row*.21;
+                if (x > -203 && x < 203) rect(sweep,x-7,row,14,4,'#FFFCE861');
+                if (x > -186 && x < 186) rect(sweep,x-24,row,48,4,'#FFEDAB23');
+            }
             for (let i = 0; i < 196; i++) {
                 const u = i*179 % 411 - 205, v = i*107 % 269 - 134;
                 const travel = Math.max(0, front-v*.21-u);
@@ -588,12 +622,26 @@ export class GameScreen {
                 }
             }
         }
+        if (this.sweep && this.reveal > 1.34) {
+            const progress = (this.reveal - 1.34)/1.08;
+            for (let i=0; i<22; i++) {
+                const glow = Math.max(0,Math.sin((progress*1.65 - (i*7%22)/32)*Math.PI));
+                if (glow <= 0) continue;
+                const x = (i*127%390)-195, y = (i*71%248)-124;
+                rect(this.sweep,x-glow*5,y-.65,10*glow,1.3,'#FFFAE5',.6);
+                rect(this.sweep,x-.65,y-glow*6,1.3,12*glow,'#FFFFFF',.6);
+            }
+        }
         if (this.reveal >= 2.42) this.showWin();
     }
 
     private showWin(): void {
         if (this.reveal < 0) return;
         if (this.reveal < .25) this.audio.play('win');
+        if (this.reveal < 1.36) {
+            this.sugar.node.active = true;
+            this.sugar.celebrate();
+        }
         this.reveal = -1;
         this.pending.length = 0;
         this.sandSounds.length = 0;
@@ -602,7 +650,7 @@ export class GameScreen {
         this.particles.clear();
         this.painting.drawMask(false);
         this.painting.complete();
-        this.painting.node.setPosition(0, 191);
+        this.painting.node.setPosition(0, 156);
         this.painting.node.setScale(1.56, 1.56, 1);
         this.board.root.active = this.jarGroup.active = false;
         this.notes.node.active = false;
@@ -611,16 +659,16 @@ export class GameScreen {
         const chase = this.game.chase;
         if (chase) {
             this.chaseLabel!.node.active = this.chaseBadge!.node.active = false;
-            label(this.page, '每日追色 · ' + this.game.dailyScore + ' 分', 0, -105, 40, 690);
-            label(this.page, '追色 ' + chase.points + ' 分　余步奖励 ' + this.game.steps * 50 + ' 分', 0, -165, 24, 650);
-        } else label(this.page, this.game.level.name + (this.game.level.trial ? ' · 试玩完成' : ' · 已收入画册'), 0, -105, 38, 690);
+            label(this.page, '每日追色 · ' + this.game.dailyScore + ' 分', 0, -173, 40, 690);
+            label(this.page, '追色 ' + chase.points + ' 分　余步奖励 ' + this.game.steps * 50 + ' 分', 0, -228, 24, 650);
+        } else label(this.page, this.game.level.name + (this.game.level.trial ? ' · 试玩完成' : ' · 已收入画册'), 0, -173, 38, 690);
         if (this.game.level.trial) {
-            this.control(this.page,'换玩法',0,-247,430,this.actions.home,true);
-            this.control(this.page,'再玩一次',0,-352,430,this.actions.restart);
+            this.control(this.page,'换玩法',0, -335, 462,this.actions.home,true);
+            this.control(this.page,'再玩一次',0, -446, 462,this.actions.restart);
             return;
         }
-        this.control(this.page, chase ? '再战一次' : this.game.level.id === LEVELS.length ? '完成' : '下一关', 0, -247, 430, this.actions.next, true);
-        this.control(this.page, '返回首页', 0, -352, 430, this.actions.home);
+        this.control(this.page, chase ? '再战一次' : this.game.level.id === LEVELS.length ? '完成' : '下一关', 0, -335, 462, this.actions.next, true);
+        this.control(this.page, '返回首页', 0, -446, 462, this.actions.home);
     }
 
     private dialog(title: string, body: string): Node {
@@ -640,11 +688,11 @@ export class GameScreen {
     }
 
     private renderBoard(selected = this.selected): void {
-        if (this.game.level.trial) this.notes.string = this.game.trialTip;
+        if (this.paint === undefined && (this.game.level.trial || this.pipe)) this.notes.string = this.game.trialTip;
         if (this.pipe) {
             const g = this.pipe;
             g.clear();
-            g.node.active = this.game.ledger.state.stage===0;
+            g.node.active = [0,1].some(i => this.game.ledger.state.filled[i] < this.game.level.regions[i].units);
             rect(g,-87,-8,174,16,'#60422B',8);
             rect(g,this.game.choice ? 0 : -81,-4,81,8,'#75D7FF',4);
             for (const x of [-78,78]) dot(g,x,0,7,'#FFF3C1');
@@ -652,9 +700,24 @@ export class GameScreen {
             dot(g,this.game.choice ? 5 : -5,0,5,'#FFFAE1');
         }
         const garden = this.game.level.garden;
-        if (garden) this.board.beds(garden.beds,garden.dye,this.game.growth);
+        if (garden) {
+            this.board.beds(garden.beds,garden.dye,this.game.growth);
+            if (this.paint === undefined) {
+                const required = this.game.level.objectives?.includes('bloom');
+                this.notes.string = this.game.growth === 2 ? '花圃已盛开 · 调色瓶 +1' :
+                    (required ? '必须开花' : '开花送调色瓶') + ' · 用' + NAMES[garden.dye] +
+                    '砂侵染芽格 ' + this.game.growth + '/2';
+            }
+        }
+        if (this.move && this.prediction && (garden || this.game.level.mechanics)) {
+            const effects = this.game.previewMechanics(this.move, this.prediction);
+            if (effects.grow) this.notes.string = '侵染芽格 · ' + (this.game.growth + 1) + '/2';
+            if (effects.broken.length) this.notes.string = '破藤 × ' + effects.broken.length;
+            if (effects.abilities.length) this.notes.string = effects.abilities.map(a =>
+                a.special === 'row' ? '天空送横消' : '湖面送竖消').join(' · ');
+        }
         this.board.show(this.game.grid, selected, this.move, this.ranges ? this.prediction : undefined, circle(this.time));
-        if (this.game.level.trial) this.board.showField(this.game.grid,this.game.field);
+        if (this.game.level.trial || this.game.level.mechanics?.vines) this.board.showField(this.game.grid,this.game.field);
     }
 
     private drawMixers(): void {
@@ -668,25 +731,28 @@ export class GameScreen {
         });
     }
 
-    private renderLedger(state: LedgerState): void {
+    private renderLedger(state: LedgerState, restore = false): void {
         if (this.game.level.trial==='layers') this.painting.showLayers((state.stage+1)*2);
         this.displayed = state;
         this.drawMixers();
         const percent = Math.floor(100 * state.filled.reduce((sum, n) => sum + n, 0) / this.game.ledger.total);
-        this.info.string = '剩余 ' + this.game.steps + ' 步';
-        this.info.color = tint(this.game.steps <= 5 ? '#B83C2B' : GREEN);
+        this.info.string = String(this.game.steps);
+        this.info.color = tint(this.game.steps < 5 ? '#DF662F' : '#744529');
         this.progress.string = percent + '%';
         this.progressBar.clear();
         rect(this.progressBar, -57, -7, 114, 14, '#E8D9BC', 7);
         if (percent > 0) rect(this.progressBar, -57, -7, 1.14 * percent, 14, '#39A77A', 7);
-        this.goals.string = percent === 100 ? '所有区域已填满' : this.game.level.regions
+        this.goals.string = percent === 100 ? (this.game.complete ? '所有区域已填满' : '画作完成 · ' + (this.game.vines.length ? '还需破藤' : '还需开花')) : this.game.level.regions
             .flatMap((region, i) => region.stage === state.stage && state.filled[i] < region.units
-                ? [(region.recipe ? RECIPES[region.recipe].name+'砂' : this.game.level.trial === 'pipe' ? ['天空','湖面','太阳','木屋'][i] : NAMES[region.color] + '砂') + ' × ' + (region.units - state.filled[i])] : []).join('　');
+                ? [(region.recipe ? RECIPES[region.recipe].name+'砂' : this.game.level.mechanics?.pipe ? ['天空','湖面','太阳','木屋'][i] : NAMES[region.color] + '砂') + ' × ' + (region.units - state.filled[i])] : []).join('　');
+        if (this.game.level.regions.length === 1) {
+            this.goals.string = '× ' + (this.game.level.regions[0].units - state.filled[0]);
+        }
         this.jars.forEach((jar, c) => {
             const regions = this.game.level.regions.map((region, i) => ({ region, full: state.filled[i] === region.units }))
                 .filter(({region:r}) => r.color === c || (r.recipe && RECIPES[r.recipe].second === c));
             jar.update(state.stored[c], regions.some(entry => !entry.full && entry.region.stage <= state.stage) ? '需' :
-                regions.some(entry => !entry.full) ? '锁' : regions.length ? '满' : '存');
+                regions.some(entry => !entry.full) ? '锁' : regions.length ? '满' : '存',restore);
         });
         this.updateControls();
     }

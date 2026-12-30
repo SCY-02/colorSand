@@ -31,8 +31,11 @@ export class SandSurface {
             const jitter = noise[i]-.5;
             if (dx || dy) {
                 const depth = .5-x*dx-y*dy;
-                const wet = t*1.52-.12-depth+jitter*.12+.042*Math.sin(17*(x*dy+y*dx));
-                const flow = clamp(wet*8), blend = clamp((wet-.04)*3.6);
+                const across = x*dy+y*dx;
+                const wet = t*1.62-.14-depth+jitter*.15+.045*Math.sin(17*across+3*t);
+                // A sparse leading edge, then the incoming pigment, then the mixed sand.
+                const flow = clamp(wet*9) + (wet<0 && wet>-.09 && jitter>.33 ? .72 : 0);
+                const blend = clamp((wet-.095)*3.95);
                 for (let k=0;k<3;k++) {
                     const ink = samples[source*AREA*4+u+k]*(1-blend)+samples[result*AREA*4+u+k]*blend;
                     out[u+k] = samples[base+k]*(1-flow)+ink*flow;

@@ -42,12 +42,12 @@ export class Particles {
             g[p + 1] = y + (i%2 ? along : edge);
             g[p + 2] = tx;
             g[p + 3] = ty;
-            const stagger = phase * .24 + Math.random() * .018;
+            const stagger = phase * .26 + .012 * Math.sin(phase * 19) + Math.random() * .014;
             g[p + 4] = -delay - stagger;
             g[p + 5] = c;
             g[p + 6] = 1.3 + Math.random() * 2.6;
             g[p + 7] = fallTime(y - ty);
-            g[p + 8] = (Math.random() - .5) * 28;
+            g[p + 8] = (Math.random() - .5) * (i % 11 === 0 ? 59 : 19);
             g[p + 9] = i % 4 === 0 ? 1 : 0;
             g[p+10] = pipe?.[0] ?? 0;
             g[p+11] = pipe?.[1] ?? 0;

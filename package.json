@@ -6,6 +6,7 @@
     "version": "3.8.8"
   },
   "scripts": {
+    "balance": "npm run check:core && node tools/balance.cjs",
     "trials": "npm run check:core && node tools/build_trials.cjs",
     "art": "python tools/seasonal_art.py && npm run check:core && node tools/export_artwork.cjs && python tools/generate_art.py && python tools/redesign_art.py && python tools/build_workshop_art.py && node tools/ensure_meta.mjs",
     "test": "tsc -p tsconfig.core.json && tsc -p tsconfig.check.json && node --test tests/*.mjs",

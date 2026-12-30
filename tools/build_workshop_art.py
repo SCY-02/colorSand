@@ -4,7 +4,7 @@ resampling for IDs. Source and preview images never enter the resources bundle.
 """
 import json
 import math
-from special_art import build_specials
+
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw, ImageFilter, ImageChops, ImageOps
@@ -38,7 +38,7 @@ def wood(size, frame=False):
     d.rounded_rectangle((4,4,w-5,h-5),radius=min(w,h)//16,outline=(255,237,199,170),width=3)
     return image
 
-wood((1080,2400)).save(OUT/'backgrounds/workshop.png',optimize=True)
+# The desk, tools and tile textures are packed by pack_workshop.ps1.
 wood((1024,1024),True).save(OUT/'boards/oak-frame.png',optimize=True)
 wood((512,192)).save(OUT/'buttons/oak-button.png',optimize=True)
 
@@ -74,14 +74,21 @@ for path in sorted((ART/'source/paintings').glob('level-*.json')):
     report.append(dict(level=data['level']['id'],regions=len(areas),covered=sum(r['area'] for r in areas)))
 
 # Runtime continues to generate painting pixels directly; exports are authoring deliverables.
-from molded_sand import make_blocks
-make_blocks(ROOT)
-build_specials(OUT/'blocks',ART/'previews')
+
+# Special atlases are exported independently by pack_specials.ps1.
 (ART/'previews/validation.json').write_text(json.dumps(report,indent=2),encoding='utf8')
 manifest=[]
 for p in OUT.rglob('*.png'):
     im=Image.open(p)
-    source = 'art/source/blocks/special-sculptures.png' if p.name.startswith('special-') else 'deterministic workshop pipeline; blocks use shared AI sand relief'
+    source = 'art/source/blocks/star-tools.png' if p.name.startswith('special-') else 'deterministic workshop pipeline; blocks use shared AI sand relief'
+    if p.parent.name == 'blocks' and p.name.startswith('sand-'):
+        source = 'art/source/blocks/relief.png'
+    elif p.parent.name == 'icons':
+        source = f'art/source/blocks/{p.stem}.png' if p.stem.startswith('sugar') else 'art/source/blocks/tools.png'
+    elif p.name == 'crystal.png':
+        source = 'art/source/blocks/glass.png'
+    elif p.name == 'workshop.png':
+        source = 'art/source/blocks/desk.png'
     manifest.append(dict(path=p.relative_to(ROOT).as_posix(),size=list(im.size),bytes=p.stat().st_size,source=source,light='upper left',purpose=p.parent.name))
 (ART/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')
 print(f'Validated {len(report)} paintings and {len(manifest)} runtime textures')

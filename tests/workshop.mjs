@@ -88,7 +88,7 @@ test('bottle selection is free and undo restores the visible mix after a pour', 
     click(root,'嫩绿调色瓶');
     assert.equal(g.choice,1);
     click(root,'青调色瓶');
-    assert.equal(g.steps,36);
+    assert.equal(g.steps,g.level.steps);
     const move=g.hint(false), board=find(root,'三消棋盘');
     touch(board,event.TOUCH_START,move.a);
     touch(board,event.TOUCH_END,move.b);
@@ -99,7 +99,7 @@ test('bottle selection is free and undo restores the visible mix after a pour', 
     assert.deepEqual(screen.visualFilled,g.ledger.state.filled);
     click(root,'撤销');
     assert.deepEqual(screen.visualFilled,[0,0,0]);
-    assert.equal(g.steps,36);
+    assert.equal(g.steps,g.level.steps);
     workshop.onDestroy();
 });
 
@@ -197,7 +197,7 @@ test('daily challenge opens from home and survives pause and restart', () => {
     touch(board,event.TOUCH_END,move.b);
     tick(workshop,10);
     assert.equal(model.chase.points,100);
-    assert.ok(text(root,'剩余 31 步'));
+    assert.equal(workshop.screen.info.string,'31');
     click(root,'设置');
     click(root,'重开');
     assert.deepEqual(workshop.screen.game.snapshot(),initial);
@@ -276,6 +276,21 @@ test('local audio and tile textures have valid file headers and Cocos resource m
     }
 });
 
+test('workshop uses six relief textures, the mascot and the new tool icons', () => {
+    for (const [folder,names,size] of [
+        ['blocks',['red','yellow','blue','green','orange','purple'].map(c=>'sand-'+c),256],
+        ['icons',['undo','hint','paint','shuffle'],128],
+        ['icons',['sugar'],256],
+    ]) for (const name of names) {
+        const path='assets/resources/art/'+folder+'/'+name+'.png';
+        const png=readFileSync(path);
+        assert.equal(png.readUInt32BE(16),size);
+        assert.equal(png.readUInt32BE(20),size);
+        assert.equal(png[25],6);
+        assert.equal(JSON.parse(readFileSync(path+'.meta')).userData.type,'texture');
+    }
+});
+
 test('pressed sand wets from the contact edge and erodes outside-in', () => {
     const { SandSurface } = require('../.test-output/runtime/ui/SandSurface.js');
     const layer = new SandSurface();
@@ -291,6 +306,36 @@ test('pressed sand wets from the contact edge and erodes outside-in', () => {
     assert.deepEqual(pixel(eroded,24,24),center);
     assert.equal(pixel(layer.draw(1,1),24,24)[3],0);
     layer.destroy();
+});
+
+test('sugar reacts to cascades, low moves and applause, and releases the atlas', () => {
+    const { SugarView } = require('../.test-output/runtime/ui/SugarView.js');
+    const cat = new SugarView(new Node());
+    const sprite = find(cat.node,'砂糖表情').getComponent(cc.Sprite);
+    const check = (dt, steps, pose) => {
+        cat.step(dt,'等待操作',steps);
+        assert.equal(sprite.spriteFrame,cat.poses[pose]);
+    };
+    check(.1,10,0);
+    cat.react(1); check(.3,4,1);
+    cat.react(2); check(.3,4,2);
+    check(.7,4,3);
+    cat.celebrate(); check(.05,0,4); check(.18,0,5); check(2,0,1);
+    cat.destroy();
+    assert.ok(cat.poses.every(frame=>frame.destroyed));
+});
+
+test('jar release is cosmetic and restore clears motion immediately', () => {
+    const { JarView } = require('../.test-output/runtime/ui/JarView.js');
+    const jar = new JarView(new Node(),0);
+    jar.update(5,'锁'); jar.step(.15);
+    assert.ok(jar.shown>0);
+    jar.update(1,'需'); jar.step(.04);
+    assert.ok(jar.release>0);
+    jar.update(0,'存',true);
+    assert.equal(jar.shown,0);
+    assert.equal(jar.release,0);
+    assert.equal(jar.amount.string,'0');
 });
 
 test('a merged tile replaces the ordinary sprite and returns to it after removal', () => {
@@ -342,7 +387,7 @@ test('menu, click and swipe, input lock, pause, win, next level, and persisted g
     touch(board,event.TOUCH_END,invalid.b);
     tick(workshop, .5);
     assert.ok(text(root,'未连成三格或田字，已还原'));
-    assert.ok(text(root,'剩余 18 步'));
+    assert.equal(workshop.screen.info.string,String(LEVELS[0].steps));
     const move = reference.hint(false);
     const side = (board.getComponent(UITransform).width - 59) / 7;
     const offset = [(move.b % 7 - move.a % 7) * side * 2, (Math.floor(move.a/7) - Math.floor(move.b/7)) * side * 2];
@@ -358,7 +403,16 @@ test('menu, click and swipe, input lock, pause, win, next level, and persisted g
     click(root,'继续游戏');
     reference.swap(move); reference.finish();
     tick(workshop, 10);
-    assert.ok(text(root,'剩余 17 步'));
+    assert.equal(workshop.screen.info.string,String(LEVELS[0].steps-1));
+    assert.equal(reference.ledger.complete,false);
+    while (reference.steps && !reference.ledger.complete) {
+        const next = reference.hint(false);
+        touch(board,event.TOUCH_START,next.a);
+        touch(board,event.TOUCH_END,next.b);
+        reference.swap(next);
+        reference.finish();
+        tick(workshop,15);
+    }
     assert.equal(reference.ledger.complete,true);
     assert.ok(text(root,'花田初晓 · 已收入画册'));
     assert.deepEqual(JSON.parse(store.get('colorsand-save')).gallery,[0]);
@@ -393,7 +447,7 @@ test('settings persist, foreground resumes a paused visual timeline, and restart
     click(root,'重开');
     assert.equal(board.destroyed,true);
     tick(workshop, 10);
-    assert.ok(text(root,'剩余 18 步'));
+    assert.equal(workshop.screen.info.string,String(LEVELS[0].steps));
     assert.equal(JSON.parse(store.get('colorsand-save')).completed.length,0);
     workshop.onDestroy();
 });
@@ -428,7 +482,7 @@ test('failure dialog can undo the final move and dismisses its input blocker', (
     assert.ok(text(page,'步数用完了'));
     click(page,'撤销最后一步');
     assert.equal(text(page,'步数用完了'),false);
-    assert.ok(text(page,'剩余 1 步'));
+    assert.equal(screen.info.string,'1');
     touch(board,event.TOUCH_START,a);
     touch(board,event.TOUCH_END,b);
     for (let i=0;i<600;i++) screen.step(1/60);

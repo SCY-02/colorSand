@@ -109,13 +109,13 @@ export class BoardView {
         const w = GAME_LAYOUT.width;
         this.root = item(parent, '三消棋盘', 0, GAME_LAYOUT.boardY, w, w);
         this.side = (w - 59) / Math.max(columns, rows);
-        const g = graphics(this.root, '青瓷砂盘');
+        const g = graphics(this.root, '奶油砂盘');
         frame(g, w, w, true);
         for (let at = 0; at < rows * columns; at++) {
             const [x, y] = this.position(at);
             const s = this.side - 3;
-            rect(g, x - s / 2, y - s / 2, s, s, '#345650', 17);
-            rect(g, x - s / 2 + 1, y - s / 2, s - 2, s - 4, '#41635C', 16);
+            rect(g, x - s / 2, y - s / 2, s, s, '#A77D5848', 22);
+            rect(g, x - s / 2 + 1, y - s / 2, s - 2, s - 4, '#F3E4CE', 20);
         }
         this.pieces = Array.from({ length: columns * rows }, (_, at) => {
             const node = item(this.root, '砂块 ' + at, 0, 0, this.side, this.side);
@@ -156,7 +156,7 @@ export class BoardView {
         this.overlays.clear();
         grid.forEach((tile, at) => {
             const [x, y] = this.position(at);
-            this.piece(at, tile, x, y, at === selected ? .91 : 1);
+            this.piece(at, tile, x, y, at === selected ? .92 : 1);
             if (at === selected || move?.a === at || move?.b === at || preview?.removed.includes(at)) {
                 this.outline(x, y, (at === selected || move?.a === at || move?.b === at) ? '#FFFBDA' : '#FFFFFFBB', pulse);
             }
@@ -216,8 +216,10 @@ export class BoardView {
             let animated: SpriteFrame | undefined;
             if (slide && (at === slide.a || at === slide.b)) {
                 const [tx, ty] = this.position(at === slide.a ? slide.b : slide.a);
-                x += (tx - x) * ease(t);
-                y += (ty - y) * ease(t);
+                const dx = tx - x, dy = ty - y;
+                const arc = Math.sin(Math.PI * t) * (cue.kind === 'return' ? .055 : .085);
+                x += dx * ease(t) - dy * arc;
+                y += dy * ease(t) + dx * arc;
             }
             if (cue.kind === 'paint' && at === recolored && newTile) {
                 tile = t > .35 ? newTile : tile;
@@ -232,9 +234,14 @@ export class BoardView {
                 }
             }
             if (round && (cue.kind === 'crumble' || cue.kind === 'sand') && round.resolution.removed.includes(at)) {
-                if (cue.kind === 'sand') scale = 0;
+                if (cue.kind === 'sand' && tile.innerColor !== undefined) tile = {color: tile.innerColor};
+                else if (cue.kind === 'sand') scale = 0;
                 else if (tile.special) scale = 1-t*t;
-                else animated = surface().draw(tile.color,t);
+                else {
+                    const burst = tile.charge === 3;
+                    scale = 1 + (burst ? .095 : -.08) * Math.sin(Math.PI * Math.min(1,t*2));
+                    animated = surface().draw(tile.color, Math.max(0,(t-.15)/.85));
+                }
             }
             if (round && cue.kind === 'fall') {
                 const fall = round.falls.find(f => f.to === at);
@@ -243,12 +250,28 @@ export class BoardView {
                     if (y > this.rows * this.side / 2 + this.side * .18) scale = 0;
                 }
             }
-            if (round && cue.kind === 'refill' && round.falls.some(f => f.to === at)) scale = 1 + .065 * Math.sin(t * Math.PI);
+            if (round && cue.kind === 'refill' && round.falls.some(f => f.to === at)) scale = 1 + .045 * Math.sin(t * Math.PI);
+            if (cue.kind === 'crumble' && round?.resolution.creations.some(c=>c.at===at)) {
+                scale = .68 + .32*t + .24*Math.sin(t*Math.PI);
+                for (let n=0;n<12;n++) {
+                    const a = n*Math.PI/6 + t*.42;
+                    const radius = this.side*(.78-.53*t);
+                    dot(this.overlays,x+Math.cos(a)*radius,y+Math.sin(a)*radius,3*(1-t),n%2?IVORY:HEX[tile.color]);
+                }
+            }
             if (cue.kind === 'shuffle') scale = .65 + .35 * ease(t);
             this.piece(at, tile, x, y, scale, animated);
         });
         if (round && cue.kind === 'crumble') for (const at of round.resolution.removed) {
             const tile = round.before[at];
+            if (tile.special === 'burst' || tile.special === 'rainbow') {
+                const [x,y] = this.position(at);
+                for (let i=0;i<24;i++) {
+                    const a = i*Math.PI/12, radius = this.side*(.3+1.1*ease(t));
+                    dot(this.overlays,x+radius*Math.cos(a),y+radius*Math.sin(a),
+                        5*(1-t),tile.special==='rainbow' ? HEX[i%6] : i%2 ? IVORY : HEX[tile.color]);
+                }
+            }
             if (tile.special === 'row' || tile.special === 'cross') this.sweep(at, 'row', tile.color, t);
             if (tile.special === 'column' || tile.special === 'cross') this.sweep(at, 'column', tile.color, t);
         }
@@ -260,13 +283,18 @@ export class BoardView {
         if (!scale) return;
         piece.node.setPosition(x, y);
         piece.node.setScale(scale, scale, 1);
+        if (tile.innerColor !== undefined) {
+            sandBadge(this.overlays, x - this.side * .26 * scale, y + this.side * .26 * scale,
+                this.side * .34 * scale, tile.innerColor);
+        }
         if (tile.charge && !tile.special && !animated) {
             const s = this.side*scale;
             const g = this.overlays;
             rect(g,x-s*.27,y-s*.37,s*.54,s*.09,INSET[tile.color],s*.045);
             rect(g,x-s*.25,y-s*.35,s*.5*tile.charge/3,s*.05,'#FFF0AE',s*.025);
             if (tile.charge===3) {
-                polygon(g,x,y,s,[.12,.43,.04,.25,.15,.27,.07,.05,.23,.32,.11,.30,.2,.43],INSET[tile.color]);
+                polygon(g,x,y,s,[.12,.43,.04,.25,.15,.27,.07,.05,.23,.32,.11,.30,.2,.43], '#FFF0AE');
+                polygon(g,x-2,y+1,s,[.12,.43,.04,.25,.15,.27,.07,.05,.23,.32,.11,.30,.2,.43],INSET[tile.color]);
             }
         }
         const frame = animated ?? (tile.special ? this.art.specials[tile.special]?.[tile.color] : this.art.frames[tile.color]);

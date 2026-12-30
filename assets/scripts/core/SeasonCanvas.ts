@@ -39,6 +39,8 @@ export class SeasonCanvas {
     readonly height: number;
     readonly color: Uint8Array;
     readonly outline: Uint8Array;
+    private readonly mold: Uint8Array;
+    private readonly targetCells: number;
     private readonly buffer: Uint8Array;
 
     static forRegions(regions: readonly Region[], width: number, height: number): SeasonCanvas | undefined {
@@ -54,6 +56,8 @@ export class SeasonCanvas {
         this.height = cellsHigh * 2;
         this.color = new Uint8Array(this.width * this.height * 4);
         this.outline = new Uint8Array(this.color.length);
+        this.mold = new Uint8Array(this.color.length);
+        this.targetCells = this.mask.reduce((n,id) => n + Number(id > 0),0);
         this.buffer = new Uint8Array(this.color.length);
         for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) {
             const at = y * this.width + x;
@@ -76,6 +80,10 @@ export class SeasonCanvas {
                 const ink = id ? ramps[id-1][depth*3+channel] :
                     Math.round(data[pigment+channel]*.82 + luminance*.18);
                 this.color[p+channel] = ink;
+                // The printed landscape gains pigment as the player fills the mold.
+                const slope = x && y ? (this.mold[p-4] - this.mold[p-4*this.width]) * .12 : 0;
+                const ivory = tone + (channel === 0 ? 13 : channel === 1 ? 2 : -17) + slope;
+                this.mold[p+channel] = Math.max(0, Math.min(255, ivory * .88 + ink * .12));
                 this.outline[p + channel] = id ? tone * .77 + ink * .23 : ink;
             }
             this.color[p + 3] = this.outline[p + 3] = 255;
@@ -84,6 +92,9 @@ export class SeasonCanvas {
 
     render(sand: Uint8Array, relief = false, hiddenAfter = Infinity): Uint8Array {
         const output = this.buffer;
+        let occupied = 0;
+        if (relief) for (let i=0; i<sand.length; i++) occupied += sand[i];
+        const progress = relief && this.targetCells ? Math.min(1, occupied / this.targetCells) : 1;
         for (let y = 0; y < this.height; y++) {
             const row = (y >> 1) * this.cellsWide;
             for (let x = 0; x < this.width; x++) {
@@ -93,6 +104,13 @@ export class SeasonCanvas {
                 if (this.mask[cell] > hiddenAfter) {
                     const paper = 226 + (cell*13+at)%11;
                     output[at]=paper; output[at+1]=paper-14; output[at+2]=paper-39; output[at+3]=255;
+                    continue;
+                }
+                if (relief && !sand[cell]) {
+                    // Only non-playable scenery follows overall progress. Locked areas stay ivory.
+                    const amount = this.mask[cell] ? 0 : progress;
+                    for (let k=at; k<at+3; k++) output[k] = this.mold[k] + (this.color[k]-this.mold[k])*amount;
+                    output[at+3] = 255;
                     continue;
                 }
                 output[at] = sample[at];

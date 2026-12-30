@@ -16,6 +16,7 @@ const QUALITY: Record<Quality, string> = { low: '低', medium: '中', high: '高
 @ccclass('Workshop')
 export class Workshop extends Component {
     private page?: Node;
+    private backdrop?: Node;
     private desk?: ReturnType<typeof graphics>;
     private screen?: GameScreen;
     private preview?: PaintingView;
@@ -37,6 +38,7 @@ export class Workshop extends Component {
         this.audio = new AudioManager(this.node, this.save.data.preferences);
         this.tiles = new TileArt(() => this.screen?.refreshArt());
         this.desk = graphics(this.node, '晴空沙丘');
+        this.backdrop = surface(this.desk.node, 'backgrounds/workshop', 480, 912);
         this.started = true;
         this.cleanup = this.platform.lifecycle(
             () => { this.audio.suspend(true); this.screen?.setBackground(true); },
@@ -86,6 +88,8 @@ export class Workshop extends Component {
         this.page?.setPosition(geometry.x, geometry.y);
         if (!this.desk) return;
         dunes(this.desk, width, height);
+        const cover = Math.max(width / 480, height / 912);
+        this.backdrop?.setScale(cover, cover, 1);
     }
 
     private menu(): void {
@@ -95,6 +99,7 @@ export class Workshop extends Component {
         const current = LEVELS[this.save.data.unlocked];
         this.preview = new PaintingView(page, current.regions, 0, 174, 648, 432);
         this.preview.complete();
+        surface(page, 'icons/sugar', 142, 142).setPosition(277,-40);
         this.control(page, '设置', 285, 660, 116, () => this.settings(page, () => undefined), false, 68);
         this.control(page, '玩法试玩', -248, 660, 184, () => this.trials(), false, 68);
         const start = this.save.data.unlocked === 0 ? '开始游戏' : '继续第 ' + (this.save.data.unlocked + 1) + ' 关';

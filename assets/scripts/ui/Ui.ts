@@ -104,13 +104,14 @@ export function card(g: Graphics, w: number, h: number, dark = false): void {
 export function button(parent: Node, text: string, x: number, y: number, w: number, action: () => void,
     primary = false, h = 76, icon?: string): Control {
     const g = graphics(parent, text, x, y, w, h);
-    const glyph = icon ? surface(g.node, 'icons/' + icon, 62, 62) : undefined;
+    const glyph = icon ? surface(g.node, 'icons/' + icon, 84, 84) : undefined;
     const decorated = primary && !icon && h >= 100 && w >= 4 * h;
     // Keep the title between the two clusters of sand grains, even at three digits.
     const titleWidth = w - (decorated ? 136 : 16);
     const size = icon ? 27 : Math.round(h * (decorated ? .56 : primary ? .5 : .47));
     const title = label(g.node, text, 0, 2, size, titleWidth, icon ? 36 : h - 8);
     title.isBold = true;
+    title.node.active = !icon;
     const badge = icon ? graphics(g.node, '次数', 44, 30) : undefined;
     const count = badge ? label(badge.node, '', 0, 1, 21, 42, 28, true) : undefined;
     if (count) count.isBold = true;
@@ -119,10 +120,10 @@ export function button(parent: Node, text: string, x: number, y: number, w: numb
     const draw = (pressed = false) => {
         g.clear();
         const lift = pressed ? -3 : 2;
-        const radius = icon ? 32 : h * .46;
-        const face = !active ? '#E6DDCE' : primary ? '#248367' : '#FFF2D6';
-        const rim = !active ? '#AE9981' : primary ? '#175942' : '#B47B47';
-        const edge = !active ? '#CDBCA7' : primary ? '#65C49B' : '#F5C983';
+        const radius = icon ? h / 2 : h * .46;
+        const face = !active ? '#E6DDCE' : icon ? '#FFF5DE' : primary ? '#248367' : '#FFF2D6';
+        const rim = !active ? '#AE9981' : icon ? '#C28F64' : primary ? '#175942' : '#B47B47';
+        const edge = !active ? '#CDBCA7' : icon ? '#EDD0AA' : primary ? '#65C49B' : '#F5C983';
         const left = -w / 2, base = -h / 2 + lift;
         rect(g, left, -h / 2 - 8, w, h, '#743B1D28', radius);
         rect(g, left, -h / 2 - 4, w, h, rim, radius);
@@ -140,7 +141,8 @@ export function button(parent: Node, text: string, x: number, y: number, w: numb
         title.color = tint(!active ? '#746453' : primary ? '#FFFCED' : INK);
         title.node.setPosition(0, lift + (icon ? -24 : 1));
         if (glyph && badge && count) {
-            glyph.setPosition(0, lift + 14);
+            glyph.setPosition(0, lift + 1);
+            glyph.getComponent(Sprite)!.grayscale = !active;
             badge.clear();
             rect(badge, -21, -15, 42, 30, active ? '#FFDC86' : '#ECE2D3', 15);
             count.color = tint(INK);
@@ -187,10 +189,14 @@ export function dunes(g: Graphics, w: number, h: number): void {
 export function frame(g: Graphics, w: number, h: number, tray = false): void {
     const x = -w / 2, y = -h / 2, radius = tray ? 44 : 30;
     rect(g, x, y - 9, w, h, '#453C2520', radius);
-    rect(g, x, y - 5, w, h, tray ? '#759D92' : '#CEAB78', radius);
+    rect(g, x, y - 5, w, h, tray ? '#C89D76' : '#CEAB78', radius);
     rect(g, x, y, w, h, '#FFFEF4', radius);
-    rect(g, x + 4, y + 3, w - 8, h - 9, tray ? '#B8DCD0' : '#FAE6BE', radius - 4);
+    rect(g, x + 4, y + 3, w - 8, h - 9, tray ? '#E9C79D' : '#FAE6BE', radius - 4);
+    if (tray) {
+        rect(g, x+7, y+8, w-14, h-16, '#FFFAEF', radius-7);
+        rect(g, x+9, y+9, w-18, h-21, '#FFF1D8', radius-9);
+    }
     const inset = tray ? 17 : 14;
-    rect(g, x + inset, y + inset, w - 2 * inset, h - 2 * inset, tray ? '#385C57' : '#B79160', radius - inset);
-    if (tray) rect(g, x + 18, y + 17, w - 36, h - 40, '#52766F', 24);
+    rect(g, x + inset, y + inset, w - 2 * inset, h - 2 * inset, tray ? '#A77D58' : '#B79160', radius - inset);
+    if (tray) rect(g, x + 18, y + 17, w - 36, h - 40, '#EADAC5', 24);
 }

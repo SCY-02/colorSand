@@ -1,7 +1,8 @@
 import { Board, Fall, Grid, Move, Resolution, Tile } from './Board';
 import { Deposit, Ledger, LedgerState } from './Ledger';
 import { Level, Tools } from './Levels';
-import { NAMES, RECIPES, Sand } from './Palette';
+import { activate, awakenings, evaluate, grows, objectivesMet, previewEffects } from './Mechanics';
+import { NAMES, Sand } from './Palette';
 import { Random } from './Random';
 
 interface Chase {
@@ -16,6 +17,7 @@ export enum Phase {
     Painting = '画布结算', Won = '关卡胜利', Lost = '关卡失败', Paused = '暂停',
 }
 export interface Round {
+    readonly abilities: ReturnType<typeof awakenings>;
     readonly vinesAfter: readonly number[];
     before: Grid;
     tinted: Grid;
@@ -25,7 +27,7 @@ export interface Round {
     deposits: Deposit[];
     ledger: LedgerState;
 }
-export interface Turn { initial: Grid; moved: Grid; valid: boolean; rounds: Round[]; shuffled: boolean }
+export interface Turn { initial: Grid; moved: Grid; valid: boolean; grew?: boolean; rounds: Round[]; shuffled: boolean }
 export interface GameSnapshot {
     choice: number;
     vines: number[];
@@ -52,6 +54,10 @@ export class Game {
         };
     }
 
+    get canSwitchPipe(): boolean {
+        return !!this.level.mechanics?.pipe && [0,1].every(i => this.ledger.state.filled[i] < this.level.regions[i].units);
+    }
+
     get canSwitchBlend(): boolean {
         return this.level.trial === 'blend' && this.level.regions.every((r,i)=>!r.recipe || this.ledger.state.filled[i]<r.units);
     }
@@ -59,21 +65,26 @@ export class Game {
     switchTrial(): boolean {
         if (this.phase !== Phase.Ready) return false;
         if (this.level.trial === 'guard') this.choice = (this.choice+1)%3;
-        else if (this.level.trial === 'pipe' || this.canSwitchBlend) this.choice = 1-this.choice;
+        else if (this.canSwitchPipe || this.canSwitchBlend) this.choice = 1-this.choice;
         else return false;
         return true;
     }
 
     get trialTip(): string {
+        if (this.level.mechanics?.pipe) {
+            if (this.ledger.state.filled.slice(0,2).every((n,i) => n === this.level.regions[i].units)) {
+                return '水路已满 · 角标为内层颜色';
+            }
+            return (this.choice ? '湖面送竖消' : '天空送横消') +
+                (this.canSwitchPipe ? ' · 点击换向 · 角标为内层颜色' : ' · 角标为内层颜色');
+        }
         switch (this.level.trial) {
             case 'blend': return this.ledger.state.stage ? '调色完成 · 消红砂填花朵' :
                 (this.choice ? '黄＋绿调嫩绿 · 草地' : '蓝＋绿调青 · 天空') +
                 (this.canSwitchBlend ? '优先 · 点此切换' : ' · 各一份调两份');
             case 'guard': return '黄蓝混绿 · 保护' + NAMES[this.field.guard!] + '砂 · 点击换色';
-            case 'pipe': return this.ledger.state.stage ? '水路已满，给太阳和木屋上色' :
-                '蓝砂优先流向' + (this.choice ? '湖面' : '天空') + ' · 点击换向';
-            case 'ivy': return this.vines.length ? '邻消破藤，首波向四周传色 · 余 ' + this.vines.length : '藤蔓已清，继续填画';
-            case 'layers': return ['第一层 · 天空与日光','第二层 · 织毯与围巾','第三层 · 橘猫与蝴蝶','三层画作已完成'][this.ledger.state.stage];
+            case 'ivy': return this.vines.length ? '必须清除藤蔓 · 邻消破藤 · 余 ' + this.vines.length : '藤蔓已清，继续填画';
+            case 'layers': return ['第一层 · 角标为内层颜色','第二层 · 织毯与围巾','第三层 · 橘猫与蝴蝶','三层画作已完成'][this.ledger.state.stage];
             default: return this.level.tip;
         }
     }
@@ -95,8 +106,12 @@ export class Game {
     constructor(readonly level: Level, seed = level.seed) {
         this.board = new Board(level);
         this.random = new Random(seed);
-        this.grid = this.board.generate(this.random);
-        if (level.trial === 'ivy') this.vines = [9,12,17,22,26,31,36,39];
+        const initial = this.board.generate(this.random);
+        this.grid = initial;
+        this.vines = level.mechanics?.vines?.slice() ?? [];
+        for (const { at, color } of level.mechanics?.layers ?? []) {
+            initial[at] = { ...initial[at], innerColor: color };
+        }
         this.ledger = new Ledger(level.regions);
         this.steps = level.steps;
         this.tools = { ...level.tools };
@@ -118,7 +133,7 @@ export class Game {
 
     get dailyScore(): number {
         if (!this.chase) return 0;
-        return this.chase.points + (this.ledger.complete ? this.steps * 50 : 0);
+        return this.chase.points + (this.complete ? this.steps * 50 : 0);
     }
 
     snapshot(): GameSnapshot {
@@ -142,18 +157,15 @@ export class Game {
         if (!turn.valid) return turn;
         this.history = this.snapshot();
         this.steps--;
-        const garden = this.level.garden;
-        if (garden && this.growth < 2 && resolution.infections.some(hit =>
-            garden.beds.includes(hit.at) && moved[hit.from].color === garden.dye)) {
-            if (++this.growth === 2) this.tools.paint++;
-        }
+        turn.grew = grows(this.level, this.growth, moved, resolution);
+        if (turn.grew && ++this.growth === 2) this.tools.paint++;
         this.resolve(turn, resolution);
         if (this.chase) {
             const hit = resolution.units[this.chase.target] > 0;
             this.chase.streak = hit ? this.chase.streak + 1 : 0;
             this.chase.points += Math.min(3, this.chase.streak) * 100;
             if (hit && this.chase.streak % 3 === 0) this.tools.paint++;
-            if (!this.ledger.complete && this.steps > 0) this.chase.target = this.nextTarget(this.chase.target);
+            if (!this.complete && this.steps > 0) this.chase.target = this.nextTarget(this.chase.target);
         }
         return turn;
     }
@@ -161,15 +173,15 @@ export class Game {
     recolor(at: number, color: Sand): Turn | undefined {
         const tile = this.grid[at];
         if (this.phase !== Phase.Ready || !tile || tile.special || tile.color === color ||
-            !Number.isInteger(color) || color < 0 || color > 5 || !this.available('paint')) return;
+            !Number.isInteger(color) || color < 0 || color > 5 || this.level.mechanics?.mixOnly?.includes(color) || !this.available('paint')) return;
         this.history = this.snapshot();
         this.spend('paint');
         this.phase = Phase.Infection;
         const moved = this.grid.slice();
-        moved[at] = { color };
+        moved[at] = tile.innerColor === undefined ? { color } : { color, innerColor: tile.innerColor };
         const turn: Turn = { initial: this.grid, moved, valid: true, rounds: [], shuffled: false };
         this.resolve(turn, this.board.resolve(moved));
-        if (this.chase && !this.ledger.complete) this.chase.target = this.nextTarget();
+        if (this.chase && !this.complete) this.chase.target = this.nextTarget();
         return turn;
     }
 
@@ -210,27 +222,6 @@ export class Game {
 
     hint(spend = true): Move | undefined {
         if (this.phase !== Phase.Ready || (spend && !this.available('hint'))) return;
-        const { stage, filled, stored } = this.ledger.state;
-        const weights = [0, 0, 0, 0, 0, 0];
-        const available = stored.slice();
-        for (let current = stage; current < this.ledger.stageCount; current++) {
-            this.level.regions.forEach((region, i) => {
-                if (region.stage !== current) return;
-                const remaining = region.units - filled[i];
-                if (region.recipe) {
-                    const recipe = RECIPES[region.recipe];
-                    for (const source of [recipe.first, recipe.second]) {
-                        const reserved = Math.min(remaining / 2, available[source]);
-                        available[source] -= reserved;
-                        if (remaining / 2 > reserved) weights[source] += i === this.choice ? 8 : 6;
-                    }
-                    return;
-                }
-                const reserved = Math.min(remaining, available[region.color]);
-                available[region.color] -= reserved;
-                if (remaining > reserved) weights[region.color] += current === stage ? 7 : 1.7;
-            });
-        }
         let best: Move | undefined;
         let score = -Infinity;
         const moves = this.board.legal(this.grid);
@@ -238,8 +229,8 @@ export class Game {
         for (const move of moves) {
             const result = this.preview(move)!;
             if (this.chase && !result.units[this.chase.target]) continue;
-            const value = result.units.reduce((sum, n, color) => sum + n * (0.12 + weights[color]), 0) +
-                result.infections.reduce((sum, infection) => sum + weights[infection.color] * 0.34, 0) + result.creations.length * 2;
+            const effects = this.previewMechanics(move, result);
+            const value = evaluate(this.level, this.ledger, this.growth, effects.moved, result, effects);
             if (value > score) {
                 score = value;
                 best = move;
@@ -249,9 +240,22 @@ export class Game {
         return best;
     }
 
+    private get priority(): number {
+        return this.level.mechanics?.pipe || this.level.trial === 'blend' ? this.choice : 0;
+    }
+
+    previewMechanics(move: Move, result: Resolution) {
+        return previewEffects(this.board, this.level, this.ledger, this.priority, this.growth,
+            this.vines, this.board.swapped(this.grid, move), result);
+    }
+
+    get complete(): boolean {
+        return this.ledger.complete && objectivesMet(this.level, this.growth, this.vines);
+    }
+
     finish(): void {
         if ([Phase.Ready, Phase.Paused, Phase.Won, Phase.Lost].includes(this.phase)) return;
-        this.phase = this.ledger.complete ? Phase.Won : this.steps <= 0 ? Phase.Lost : Phase.Ready;
+        this.phase = this.complete ? Phase.Won : this.steps <= 0 ? Phase.Lost : Phase.Ready;
     }
 
     pause(): void {
@@ -270,14 +274,19 @@ export class Game {
 
     private resolve(turn: Turn, result: Resolution): void {
         this.grid = turn.moved;
+        const fresh = new Set<Tile>();
         for (let depth = 0; result.removed.length && depth < 8; depth++) {
             const before = this.grid;
             const tinted = this.board.afterInfection(before, result);
             const { grid, falls } = this.board.fall(tinted, result.removed, this.random);
             this.ledger.accept(result.units);
             const stage = this.ledger.state.stage;
-            const deposits = this.ledger.settle(this.level.trial === 'pipe' || this.level.trial === 'blend' ? this.choice : 0);
-            if (this.level.trial === 'blend' && !this.ledger.state.stage &&
+            const prior = this.ledger.state.filled.slice();
+            const deposits = this.ledger.settle(this.priority);
+            const abilities = awakenings(this.level, prior, this.ledger.state.filled);
+            activate(grid, abilities);
+            for (const fall of falls) if (fall.from < 0) fresh.add(grid[fall.to]);
+            if ((this.level.mechanics?.pipe || this.level.trial === 'blend') && !this.ledger.state.stage &&
                 this.ledger.state.filled[this.choice] === this.level.regions[this.choice].units) this.choice = 1-this.choice;
             if (this.vines.length) {
                 const broken = this.board.brokenVines(this.vines,new Set(result.removed));
@@ -286,12 +295,12 @@ export class Game {
             if (!this.level.trial && this.level.regions[0].artwork && stage === 0 && this.ledger.state.stage > 0) this.tools.paint++;
             // Vines are replaced, never mutated. Playback must not read future waves.
             turn.rounds.push({ before, tinted, after: grid, resolution: result, falls, deposits,
-                vinesAfter: this.vines, ledger: this.ledger.snapshot() });
+                abilities, vinesAfter: this.vines, ledger: this.ledger.snapshot() });
             this.grid = grid;
-            result = this.board.resolve(grid);
+            result = this.board.resolve(grid, undefined, { fresh });
         }
         this.chain = turn.rounds.length;
-        if (result.removed.length || (!this.ledger.complete && this.steps > 0 && !this.board.legal(this.grid).length)) {
+        if (result.removed.length || (!this.complete && this.steps > 0 && !this.board.legal(this.grid).length)) {
             this.grid = this.board.shuffle(this.grid, this.random);
             turn.shuffled = true;
             this.shuffles++;

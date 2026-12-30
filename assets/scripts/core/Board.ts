@@ -2,7 +2,7 @@ import { INFECT_PRIORITY, mix, quantities, Sand } from './Palette';
 import { Random } from './Random';
 
 export type Special = 'row' | 'column' | 'cross' | 'burst' | 'rainbow';
-export interface Tile { color: Sand; special?: Special; charge?: number }
+export interface Tile { color: Sand; innerColor?: Sand; special?: Special; charge?: number }
 export type Grid = readonly Tile[];
 export interface BoardConfig {
     columns: number;
@@ -14,7 +14,7 @@ export interface BoardConfig {
 }
 export interface Line { cells: number[]; axis: 'row' | 'column' | 'square' }
 export interface Move { a: number; b: number }
-export interface Field { guard?: Sand; vines?: readonly number[]; light?: number }
+export interface Field { guard?: Sand; vines?: readonly number[]; light?: number; fresh?: ReadonlySet<Tile> }
 export interface Infection { at: number; from: number; color: Sand }
 export interface Resolution {
     removed: number[];
@@ -128,7 +128,7 @@ export class Board {
                 }
             }
         }
-        const creations = this.config.specials && !rainbow.size ? this.specials(grid, lines, move) : [];
+        const creations = this.config.specials && !rainbow.size ? this.specials(grid, lines, move, field.fresh) : [];
         if (field.light !== undefined && move && !rainbow.size && !creations.length) {
             const at = [...removed].find(i => !grid[i].special && Math.floor(i/this.config.columns) === field.light);
             if (at !== undefined) creations.push({at,kind:'rainbow'});
@@ -174,7 +174,7 @@ export class Board {
         return { removed: ordered, units, infections, creations };
     }
 
-    private specials(grid: Grid, lines: Line[], move?: Move): Resolution['creations'] {
+    private specials(grid: Grid, lines: Line[], move?: Move, fresh?: ReadonlySet<Tile>): Resolution['creations'] {
         const pending = new Set(lines);
         const creations: Resolution['creations'] = [];
         while (pending.size) {
@@ -199,6 +199,8 @@ export class Board {
             const eligible = pattern.filter(at => !grid[at].special).sort((a, b) => a - b);
             const at = [move?.b, move?.a, ...eligible].find(index => index !== undefined && eligible.includes(index));
             const kind = five ? 'rainbow' : square ? 'cross' : group.length > 1 ? 'burst' : four?.axis;
+            // Only refill-assisted cascades lose high-tier rewards.
+            if (fresh && kind !== 'row' && kind !== 'column' && [...cells].some(i => fresh.has(grid[i]))) continue;
             if (at !== undefined && kind && kind !== 'square') creations.push({ at, kind });
         }
         return creations;
@@ -282,9 +284,10 @@ export class Board {
             let dest = rows - 1;
             for (let y = rows - 1; y >= 0; y--) {
                 const from = y * columns + x;
-                if (holes.has(from)) continue;
+                const inner = grid[from].innerColor;
+                if (holes.has(from) && inner === undefined) continue;
                 const to = dest * columns + x;
-                next[to] = grid[from];
+                next[to] = holes.has(from) ? { color: inner! } : grid[from];
                 if (from !== to) falls.push({ from, to, distance: dest - y });
                 dest--;
             }
@@ -293,6 +296,13 @@ export class Board {
                 const to = dest * columns + x;
                 next[to] = this.tile(random);
                 falls.push({ from: -1, to, distance });
+            }
+        }
+        // Check the final geometry, including both sides of gaps and 2×2 matches.
+        // One weighted retry leaves occasional lucky drops possible.
+        for (const { from, to } of falls) {
+            if (from < 0 && this.formsMatch(next, to, to) && random.next() < .75) {
+                next[to] = this.tile(random, [next[to].color]);
             }
         }
         return { grid: next, falls };
@@ -359,7 +369,9 @@ export class Board {
         }
         // Recover from a degenerate inventory without leaving the board locked.
         const fresh = this.generate(random);
-        grid.filter(tile => tile.special).forEach((tile, index) => { fresh[index] = { ...fresh[index], special: tile.special }; });
+        grid.filter(tile => tile.special || tile.innerColor !== undefined).forEach((tile, index) => {
+            fresh[index] = { ...tile, color: fresh[index].color };
+        });
         return fresh;
     }
 

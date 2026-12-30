@@ -248,7 +248,7 @@ test('trial guard, vines, routing and light affect preview without spending step
     const [,guard,pipe,ivy,light]=levels.TRIALS.map(l=>new Game(l));
     const m=guard.board.legal(guard.grid).find(m=>guard.preview(m).infections.some(h=>guard.board.swapped(guard.grid,m)[h.at].color===C.Yellow));
     assert.ok(guard.switchTrial());
-    assert.equal(guard.steps,36);
+    assert.equal(guard.steps,guard.level.steps);
     assert.ok(guard.preview(m).infections.every(h=>guard.board.swapped(guard.grid,m)[h.at].color!==C.Yellow));
     assert.ok(pipe.switchTrial());
     const blue=pipe.board.legal(pipe.grid).find(m=>pipe.preview(m).units[C.Blue]);
@@ -338,6 +338,31 @@ test('gradient and mixer share a mask, preserve printed scenery and use differen
         }
     }
     assert.ok(tones.every(set=>set.size>30));
+});
+
+test('relief view reveals scenery gradually without coloring empty target cells', () => {
+    const art = new artwork.Artwork(levels.LEVELS[0].regions);
+    const canvas = art.detailed;
+    const shot = fraction => {
+        art.reset([fraction]);
+        return canvas.render(art.sand,true).slice();
+    };
+    const empty = shot(0), half = shot(.5);
+    let remaining = 0, changed = 0;
+    art.mask.forEach((id,i)=>{
+        const p = (Math.floor(i/240)*2*canvas.width+i%240*2)*4;
+        if (id && !art.sand[i]) {
+            assert.deepEqual(half.slice(p,p+3),empty.slice(p,p+3));
+            remaining++;
+        } else if (!id && empty[p] !== canvas.color[p]) {
+            assert.ok(Math.abs(half[p]-canvas.color[p])<=Math.abs(empty[p]-canvas.color[p]));
+            changed += Number(half[p]!==empty[p]);
+        }
+    });
+    assert.ok(remaining>0 && changed>1000);
+    const full = shot(1);
+    assert.deepEqual(shot(0),empty);
+    assert.notDeepEqual(full,half);
 });
 
 test('each sand cell reveals only matching pigment and leaves printed scenery unchanged', () => {

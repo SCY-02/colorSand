@@ -56,29 +56,7 @@ d.rounded_rectangle((39,71,218,111),14,fill=(215,238,228,126),outline=(111,137,1
 jar.alpha_composite(timber((210,73),(188,128,72),2,24),(23,27))
 save(jar,'bottles/atelier-glass')
 
-INK = '#fff0cd'
-for name in ('undo','hint','paint','shuffle'):
-    icon=Image.new('RGBA',(256,256))
-    d=ImageDraw.Draw(icon)
-    if name == 'undo':
-        d.arc((63,76,207,199),267,535,fill=INK,width=19)
-        d.polygon(((44,112),(104,70),(99,139)),fill=INK)
-    elif name == 'hint':
-        d.ellipse((72,43,185,156),outline=INK,width=17)
-        d.line(((94,141),(105,172),(151,172),(165,141)),fill=INK,width=15,joint='curve')
-        d.rounded_rectangle((105,184,151,201),8,fill=INK)
-    elif name == 'paint':
-        d.line(((68,185),(169,83)),fill=INK,width=34)
-        d.ellipse((147,49,199,101),fill=INK)
-        d.polygon(((53,205),(66,163),(97,193)), fill=INK)
-        d.line(((121,91),(167,137)),fill=INK,width=14)
-    else:
-        for y, direction in ((92,1),(162,-1)):
-            d.rounded_rectangle((48,y-8,204,y+8),8,fill=INK)
-            x=204 if direction>0 else 48
-            d.polygon(((x+15*direction,y),(x-23*direction,y-28),(x-23*direction,y+28)),fill=INK)
-    save(icon,'icons/'+name)
-
+# Game tools are packed separately by pack_workshop.ps1.
 for source, dest, size in (
     ('decorations/cover-v2.png','paintings/atelier-cover',(1024,768)),
 ):

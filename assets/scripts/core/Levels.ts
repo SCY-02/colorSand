@@ -16,6 +16,14 @@ export interface Tools { undo: number; hint: number; paint: number; shuffle: num
 export interface Level extends BoardConfig {
     trial?: 'flow' | 'guard' | 'pipe' | 'ivy' | 'light' | 'layers' | 'blend';
     garden?: { beds: number[]; dye: Sand };
+    objectives?: readonly ('bloom' | 'clearVines')[];
+    mechanics?: {
+        pipe?: boolean;
+        vines?: readonly number[];
+        mixOnly?: readonly Sand[];
+        layers?: readonly { at: number; color: Sand }[];
+        abilities?: readonly { region: Shape; special: 'row' | 'column' }[];
+    };
     daily?: number;
     id: number;
     name: string;
@@ -34,7 +42,7 @@ const titles: Record<Shape, string> = {
 type RegionData = readonly [Shape, Sand, number, number?];
 function level(id: number, name: string, tip: string, steps: number, weights: number[], regions: RegionData[]): Level {
     return {
-        id, name, tip, steps, weights, columns: 7, rows: 7, seed: 40113 + id * 1739,
+        id, name, tip, steps, weights, columns: 7, rows: 7, seed: id === 1 ? 41876 : 40113 + id * 1739,
         infection: id >= 3, directional: id >= 3, specials: true, tools: { undo: 3, hint: id <= 3 ? 12 : 8, paint: id <= 2 ? 0 : 5, shuffle: 3 },
         regions: regions.map(([shape, color, units, stage = 0]) => ({ id: shape, title: titles[shape], color, units, stage })),
     };
@@ -57,24 +65,32 @@ export function chapterIndex(id: number): number {
 
 function garden(id: number, name: string, shapes: Shape[]): Level {
     const dyes: Partial<Record<Shape,Sand>> = {sky:B,water:B,ground:G,sun:Y,flowers:R,cat:O,fish:O};
-    const data = level(id,name,'顺着滑动方向调色，完成首层送调色瓶',42,[4,4,4,3,2,1],
+    const budgets = [41,42,41,40,42,42,40,39,42,41,43,41];
+    const data = level(id,name,'顺着滑动方向调色，完成首层送调色瓶',budgets[id-11],[4,4,4,3,2,1],
         shapes.map((shape,i) => [shape,dyes[shape]!,i < 2 ? 24 : 18,i < 2 ? 0 : 1]));
     const dye = data.regions[0].color;
-    const garden = id >= 14 ? { beds: [16,18,24,30,32], dye } : undefined;
-    return {...data,garden,regions:data.regions.map(r=>({...r,artwork:'term-'+id}))};
+    const beds = [[16,18,24,30,32], [10,17,23,24,25,31,38], [9,12,22,26,36,39]];
+    const garden = id >= 14 ? { beds: beds[(id-14)%beds.length], dye } : undefined;
+    return {...data,garden,objectives:[14,17,18,20,22].includes(id) ? ['bloom'] : [],regions:data.regions.map(r=>({...r,artwork:'term-'+id}))};
 }
 
+const snowLake: Level['mechanics'] = {
+    pipe: true,
+    abilities: [{ region: 'sky', special: 'row' }, { region: 'water', special: 'column' }],
+    layers: [{ at: 16, color: O }, { at: 32, color: Y }],
+};
+
 export const LEVELS: readonly Level[] = [
-    level(1, '花田初晓', '滑动三消，横向四连合成横消，竖向四连合成竖消。', 18, [3, 5, 3], [['sun', Y, 9]]),
-    level(2, '春燕过桥', '同色砂块拼成田字，合成十字砂块，消除时横竖齐清。', 23, [3, 4, 5], [['sky', B, 12], ['clouds', Y, 6]]),
-    level(3, '花间来客', '按住滑动可预览侵染。只有消除的砂块会落砂。', 25, [5, 4, 4], [['flowers', R, 12], ['sun', Y, 6]]),
-    level(4, '湖畔秋千', '黄砂与蓝砂接触可调成绿砂，连成三格后再收集。', 30, [3, 5, 5, 1], [['tree', G, 6], ['sun', Y, 6]]),
-    level(5, '荷塘金鱼', '先填池水，暂存的橙砂将在小鱼解锁时自动落下。', 32, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
-    level(6, '暮色蝶影', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 32, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
-    level(7, '丰收花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 28, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
-    level(8, '枫林小鹿', '先铺满天空，再为枫林和小鹿上色。', 37, [4, 4, 4, 2.6, 2.4, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
-    level(9, '雪湖木屋', '先铺满湖面和天空，再为木屋点灯。', 30, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]),
-    level(10, '冬窗小猫', '先填窗外雪景，再为围巾、小猫和蝴蝶上色。', 42, [4, 4, 4, 1.6, 1.6, 1.5],
+    level(1, '花田初晓', '滑动三消，横向四连合成横消，竖向四连合成竖消。', 11, [3, 5, 3, 3], [['sun', Y, 21]]),
+    level(2, '春燕过桥', '同色砂块拼成田字，合成十字砂块，消除时横竖齐清。', 12, [3, 4, 5, 3], [['sky', B, 18], ['clouds', Y, 9]]),
+    level(3, '花间来客', '按住滑动可预览侵染。只有消除的砂块会落砂。', 15, [5, 4, 4, 3], [['flowers', R, 18], ['sun', Y, 12]]),
+    {...level(4, '湖畔秋千', '绿砂只能混出 · 用黄砂侵染蓝砂或反向操作', 20, [3, 5, 5, 0, 2], [['tree', G, 6], ['sun', Y, 6]]), mechanics:{mixOnly:[G]}},
+    level(5, '荷塘金鱼', '先填池水，暂存的橙砂将在小鱼解锁时自动落下。', 12, [5, 5, 4, 0, 1], [['water', B, 9], ['fish', O, 9, 1]]),
+    level(6, '暮色蝶影', '蓝与红可调成紫。四连、五连和拐角三连能制作特殊砂块。', 10, [5, 3, 5, 0, 0, 1.2], [['butterfly', P, 9], ['flowers', R, 9]]),
+    level(7, '丰收花园', '先完成天空与太阳，再为花园添上绿叶和花瓣。', 19, [4, 4, 4, 1.5, 1, 1], [['sky', B, 9], ['sun', Y, 6], ['ground', G, 9, 1], ['flowers', R, 9, 1], ['butterfly', P, 6, 2]]),
+    level(8, '枫林小鹿', '先铺满天空，再为枫林和小鹿上色。', 29, [4, 4, 4, 2.6, 2.4, 1], [['sky', B, 9], ['tree', G, 9, 1], ['ground', G, 9, 1], ['flowers', R, 6, 1], ['deer', O, 12, 2]]),
+    {...level(9, '雪湖木屋', '先铺满湖面和天空，再为木屋点灯。', 19, [4, 4, 5, 0.8, 1.6, 0.8], [['sky', B, 9], ['water', B, 12], ['sun', Y, 6], ['house', O, 9, 1]]), mechanics:snowLake},
+    level(10, '冬窗小猫', '先填窗外雪景，再为围巾、小猫和蝴蝶上色。', 36, [4, 4, 4, 1.6, 1.6, 1.5],
         [['sky', B, 18], ['sun', Y, 9], ['ground', G, 15, 1], ['flowers', R, 9, 1], ['cat', O, 12, 2], ['butterfly', P, 6, 2]]),
     garden(11,'立春·梅兔',['sky','ground','flowers']),
     garden(12,'雨水·春鸭',['water','ground','sun']),
@@ -90,9 +106,14 @@ export const LEVELS: readonly Level[] = [
     garden(22,'大暑·向阳',['sky','sun','ground','flowers']),
 ];
 
-function trial(trial: Level['trial'], id: number, name: string, tip: string, units: number[], stages: number[], weights: number[]): Level {
+function trial(trial: NonNullable<Level['trial']>, id: number, name: string, tip: string, units: number[], stages: number[], weights: number[]): Level {
     const base = LEVELS[id-1];
-    return {...base,trial,name,tip,weights,garden:undefined,infection:true,directional:true,steps:36,
+    return {...base,trial,name,tip,weights,garden:undefined,
+        objectives:trial === 'ivy' ? ['clearVines'] : [],
+        mechanics:trial === 'ivy' ? { vines:[9,12,17,22,26,31,36,39] } :
+            trial === 'pipe' ? snowLake :
+            trial === 'layers' ? { layers:[{at:16,color:O},{at:18,color:P},{at:30,color:P},{at:32,color:O}] } : undefined,
+        infection:true,directional:true,steps:{flow:11,guard:11,pipe:16,ivy:16,light:8,layers:18,blend:23}[trial],
         tools:{undo:20,hint:50,paint:4,shuffle:8},
         regions:base.regions.map((r,i)=>({...r,units:units[i],stage:stages[i]}))};
 }
@@ -125,6 +146,19 @@ export function validateLevel(config: Level): void {
             const color = mix(a, b);
             if (color !== undefined) reachable.add(color);
         }
+    }
+    const { mechanics, garden, objectives } = config;
+    const cells = [...(garden?.beds ?? []), ...(mechanics?.vines ?? []), ...(mechanics?.layers ?? []).map(layer => layer.at)];
+    if (cells.some(i => !Number.isInteger(i) || i < 0 || i >= config.rows * config.columns) ||
+        (garden && (!config.infection || !garden.beds.length || !reachable.has(garden.dye))) ||
+        (objectives?.includes('bloom') && !garden) ||
+        (objectives?.includes('clearVines') && !mechanics?.vines?.length) ||
+        (mechanics?.pipe && ['sky','water'].some((id,i) => config.regions[i]?.id !== id ||
+            config.regions[i].color !== B || config.regions[i].stage !== 0)) ||
+        mechanics?.abilities?.some(a => !config.specials || !config.regions.some(r => r.id === a.region)) ||
+        mechanics?.layers?.some(l => !Number.isInteger(l.color) || l.color < 0 || l.color > 5) ||
+        mechanics?.mixOnly?.some(c => !reachable.has(c) || config.weights[c] || mechanics.layers?.some(l => l.color === c))) {
+        throw new Error('关卡机关配置无效：' + config.name);
     }
     const stages = new Set(config.regions.map(region => region.stage));
     if (!config.regions.length || new Set(config.regions.map(region => region.id)).size !== config.regions.length ||
