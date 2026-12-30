@@ -14,7 +14,7 @@ export interface Region {
 }
 export interface Tools { undo: number; hint: number; paint: number; shuffle: number }
 export interface Level extends BoardConfig {
-    trial?: 'flow' | 'guard' | 'pipe' | 'ivy' | 'light' | 'layers' | 'blend';
+    trial?: 'flow' | 'guard' | 'pipe' | 'ivy' | 'light' | 'layers' | 'blend' | 'nap';
     garden?: { beds: number[]; dye: Sand };
     objectives?: readonly ('bloom' | 'clearVines')[];
     mechanics?: {
@@ -106,7 +106,7 @@ export const LEVELS: readonly Level[] = [
     garden(22,'大暑·向阳',['sky','sun','ground','flowers']),
 ];
 
-function trial(trial: NonNullable<Level['trial']>, id: number, name: string, tip: string, units: number[], stages: number[], weights: number[]): Level {
+function trial(trial: Exclude<Level['trial'], undefined | 'nap'>, id: number, name: string, tip: string, units: number[], stages: number[], weights: number[]): Level {
     const base = LEVELS[id-1];
     return {...base,trial,name,tip,weights,garden:undefined,
         objectives:trial === 'ivy' ? ['clearVines'] : [],
@@ -119,6 +119,8 @@ function trial(trial: NonNullable<Level['trial']>, id: number, name: string, tip
 }
 
 const blend = trial('blend',11,'春日调色坊','蓝绿调青，黄绿调嫩绿，各一份调出两份',[20,20,9],[0,0,1],[4,4,4,3,1,1]);
+const nap = level(1,'午睡的小猫','蓝砂铺天空，绿砂铺草地，橙砂填小猫',9,[3,0,4,4,5],
+    [['sky',B,9],['ground',G,9],['cat',O,12]]);
 export const TRIALS: readonly Level[] = [
     trial('flow',3,'花田引色','按住滑动预览，红黄变橙，红蓝变紫',[15,12],[0,0],[4,4,4,1,1]),
     trial('guard',4,'叶色守护','黄蓝混绿，点这里切换保护色',[12,12],[0,0],[4,5,5,2]),
@@ -128,6 +130,7 @@ export const TRIALS: readonly Level[] = [
     trial('layers',10,'冬窗叠彩','逐层解锁，先铺天空和日光',[6,6,6,6,6,6],[0,0,1,1,2,2],[4,4,4,3,3,3]),
     {...blend,seed:59245,regions:blend.regions.map((r,i):Region=>i===0 ? {...r,recipe:'cyan'} :
         i===1 ? {...r,color:Y,recipe:'lime'} : r)},
+    {...nap,trial:'nap',seed:41890,regions:nap.regions.map(r=>({...r,artwork:'nap'}))},
 ];
 
 export function dailyLevel(date: Date): Level {

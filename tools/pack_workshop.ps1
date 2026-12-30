@@ -39,6 +39,7 @@ Export-WorkshopAtlas glass 1 1 @('bottles/crystal.png') 192 192
 Export-WorkshopAtlas sugar-poses 1 1 @('icons/sugar-poses.png') 576 384
 Export-WorkshopAtlas sugar 1 1 @('icons/sugar.png') 256 256
 Export-WorkshopAtlas desk 1 1 @('backgrounds/workshop.png') 480 912
+Export-WorkshopAtlas desk 1 1 @('backgrounds/soft-desk.png') 120 228
 $samples = [Collections.Generic.List[byte]]::new()
 Export-WorkshopAtlas relief 3 2 ([string[]]::new(6)) 48 48
 $data = [Convert]::ToBase64String($samples.ToArray())

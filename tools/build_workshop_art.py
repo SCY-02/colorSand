@@ -80,14 +80,14 @@ for path in sorted((ART/'source/paintings').glob('level-*.json')):
 manifest=[]
 for p in OUT.rglob('*.png'):
     im=Image.open(p)
-    source = 'art/source/blocks/star-tools.png' if p.name.startswith('special-') else 'deterministic workshop pipeline; blocks use shared AI sand relief'
+    source = 'art/source/blocks/relief-specials.png' if p.name.startswith('special-') else 'deterministic workshop pipeline; blocks use shared AI sand relief'
     if p.parent.name == 'blocks' and p.name.startswith('sand-'):
         source = 'art/source/blocks/relief.png'
     elif p.parent.name == 'icons':
         source = f'art/source/blocks/{p.stem}.png' if p.stem.startswith('sugar') else 'art/source/blocks/tools.png'
     elif p.name == 'crystal.png':
         source = 'art/source/blocks/glass.png'
-    elif p.name == 'workshop.png':
+    elif p.name in ('workshop.png','soft-desk.png'):
         source = 'art/source/blocks/desk.png'
     manifest.append(dict(path=p.relative_to(ROOT).as_posix(),size=list(im.size),bytes=p.stat().st_size,source=source,light='upper left',purpose=p.parent.name))
 (ART/'manifest.json').write_text(json.dumps(manifest,indent=2),encoding='utf8')

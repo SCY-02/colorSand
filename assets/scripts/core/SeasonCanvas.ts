@@ -1,4 +1,5 @@
 import { PAINTINGS } from './SeasonData';
+import { NAP } from './NapData';
 import { Region } from './Levels';
 import { HEX, RECIPES } from './Palette';
 
@@ -44,12 +45,14 @@ export class SeasonCanvas {
     private readonly buffer: Uint8Array;
 
     static forRegions(regions: readonly Region[], width: number, height: number): SeasonCanvas | undefined {
-        const encoded = PAINTINGS[regions[0]?.artwork ?? regions.map(region => region.id).join(',')];
+        const key = regions[0]?.artwork ?? regions.map(region => region.id).join(',');
+        const encoded = key === 'nap' ? NAP : PAINTINGS[key];
         if (encoded) return new SeasonCanvas(pixels(encoded), width, height, regions);
     }
 
     private constructor(data: Uint8Array, private readonly cellsWide: number, cellsHigh: number, regions: readonly Region[]) {
         const ramps = regions.map(tones);
+        const nap = regions[0]?.artwork === 'nap';
         const cells = cellsWide * cellsHigh;
         this.mask = data.slice(PALETTE_BYTES, PALETTE_BYTES + cells);
         this.width = cellsWide * 2;
@@ -67,7 +70,7 @@ export class SeasonCanvas {
                 ((y & 1) === 0 && y > 0 && this.mask[cell - cellsWide] !== id);
             const pigment = data[PALETTE_BYTES + cells + at] * 3;
             const luminance = data[pigment] * .25 + data[pigment + 1] * .55 + data[pigment + 2] * .2;
-            const light = (luminance - 164) * .36;
+            const light = (luminance - 164) * (nap ? .23 : .36);
             const lip = ((x & 1) && x+1 < this.width && this.mask[cell+1] !== id) ||
                 ((y & 1) && y+1 < this.height && this.mask[cell+cellsWide] !== id);
             const tone = Math.min(255, 228 + light - (edge ? 42 : 0) + (lip ? 24 : 0));
@@ -76,8 +79,11 @@ export class SeasonCanvas {
                 12 * (.5 - y / this.height) - (edge ? 9 : 0) + (lip ? 7 : 0))));
             // Mask zero is preprinted scenery. Only the target pigments
             // start unfilled, with a faint wash to indicate the sand color.
+            // The nap atlas uses four 64-tone bands. Ivory cloud highlights are part of sky.
+            const band = Math.floor(pigment / 192);
+            const local = nap && (band + 1 === id || (id === 1 && band === 3));
             for (let channel = 0; channel < 3; channel++) {
-                const ink = id ? ramps[id-1][depth*3+channel] :
+                const ink = local ? data[pigment+channel] : id ? ramps[id-1][depth*3+channel] :
                     Math.round(data[pigment+channel]*.82 + luminance*.18);
                 this.color[p+channel] = ink;
                 // The printed landscape gains pigment as the player fills the mold.

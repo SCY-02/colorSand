@@ -76,7 +76,8 @@ export function label(parent: Node, name: string, x: number, y: number, size: nu
     node.getComponent(UITransform)!.setContentSize(width, height);
     text.enableWrapText = height >= size * 2;
     text.fontFamily = 'Yuanti SC, YouYuan, PingFang SC, Microsoft YaHei, sans-serif';
-    if (!system) applyTypeface(text);
+    // The bundled subset predates the nap trial. Keep its title in the system font.
+    if (!system && !name.includes('午睡')) applyTypeface(text);
     text.isBold = size >= 32;
     text.fontSize = size;
     text.lineHeight = Math.round(size * 1.25);

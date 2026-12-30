@@ -1,15 +1,17 @@
 import { Node, Rect, Sprite, SpriteFrame, Texture2D } from 'cc';
 import { Artwork, ART_HEIGHT, ART_WIDTH } from '../core/Artwork';
 import { Region } from '../core/Levels';
+import { GravityPour } from '../core/GravityPour';
 import { frame, graphics, item } from './Ui';
 
 export class PaintingView {
     readonly node: Node;
     readonly artwork: Artwork;
+    private simulation?: GravityPour;
     private readonly texture = new Texture2D();
     private readonly frame = new SpriteFrame();
-    private readonly clock = 1 / 30;
-    private elapsed = 0;
+    // Static gallery and home previews never allocate a simulation.
+    get pour(): GravityPour { return this.simulation ??= new GravityPour(this.artwork); }
     private mask = false;
     private visible = Infinity;
 
@@ -20,7 +22,7 @@ export class PaintingView {
     }
 
     constructor(parent: Node, readonly regions: readonly Region[], x: number, y: number, w: number, h: number) {
-        this.node = item(parent, '沙画作品', x, y);
+        this.node = item(parent, '沙画作品', x, y, w, h);
         frame(graphics(this.node, '奶油色画框'), w + 36, h + 38);
         this.artwork = new Artwork(regions);
         const width = this.artwork.detailed?.width ?? ART_WIDTH;
@@ -34,16 +36,24 @@ export class PaintingView {
         this.upload();
     }
 
-    target(filled: readonly number[]): void {
-        filled.forEach((count, i) => this.artwork.target(i, count / this.regions[i].units));
+    // Share the live texture. A preview must never reveal a locked or unfilled region.
+    preview(parent: Node): void {
+        frame(graphics(parent, '作品预览画框'), 734, 502);
+        const sprite = item(parent, '作品预览', 0, 0, 696, 464).addComponent(Sprite);
+        sprite.sizeMode = Sprite.SizeMode.CUSTOM;
+        sprite.spriteFrame = this.frame;
     }
 
-    sync(filled: readonly number[]): void {
-        this.artwork.reset(filled.map((count, i) => count / this.regions[i].units));
+    undo(): void {
+        this.pour.undo();
         this.upload();
     }
 
-    complete(): void { this.visible = Infinity; this.sync(this.regions.map(region => region.units)); }
+    complete(): void {
+        this.visible = Infinity;
+        if (!this.simulation) this.artwork.reset(this.regions.map(()=>1));
+        this.upload();
+    }
 
     drawMask(value: boolean): void {
         this.mask = value;
@@ -51,14 +61,7 @@ export class PaintingView {
     }
 
     step(dt: number): void {
-        this.elapsed += dt;
-        let dirty = false;
-        for (let n = 0; this.elapsed >= this.clock && n < 4; n++) {
-            this.elapsed -= this.clock;
-            if (this.artwork.step()) dirty = true;
-        }
-        this.elapsed = Math.min(this.elapsed, this.clock * 2);
-        if (dirty && !this.mask) this.upload();
+        if (this.pour.advance(dt) && !this.mask) this.upload();
     }
 
     destroy(): void {

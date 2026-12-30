@@ -6,6 +6,7 @@ import game from '../.test-output/core/Game.js';
 import levels from '../.test-output/core/Levels.js';
 import ledger from '../.test-output/core/Ledger.js';
 import artwork from '../.test-output/core/Artwork.js';
+import { GravityPour } from '../.test-output/core/GravityPour.js';
 import random from '../.test-output/core/Random.js';
 import timeline from '../.test-output/core/Timeline.js';
 import layout from '../.test-output/core/Layout.js';
@@ -229,8 +230,86 @@ test('mixed sand uses two equal inputs, shares green by priority and releases re
     assert.equal(g.steps,before.steps);
 });
 
+test('nap keeps the three pigments independent throughout filling and restoration', () => {
+    const level=levels.TRIALS.find(l=>l.trial==='nap');
+    assert.deepEqual(level.regions.map(r=>[r.id,r.color,r.units,r.stage]),
+        [['sky',C.Blue,9,0],['ground',C.Green,9,0],['cat',C.Orange,12,0]]);
+    const art=new artwork.Artwork(level.regions), plate=art.detailed;
+    const empty=plate.render(art.sand,true).slice();
+    assert.ok(plate.mask.every(id=>id>=1 && id<=3));
+    for (const [i,r] of level.regions.entries()) {
+        const book=new ledger.Ledger(level.regions);
+        const units=Array(6).fill(0);
+        units[r.color]=r.units;
+        book.accept(units);
+        assert.deepEqual(book.settle().map(d=>d.region),[i]);
+        art.target(i,book.state.filled[i]/r.units);
+        for (let t=0;t<200 && art.step();t++) {}
+        assert.ok(art.order[i].length>1000);
+        assert.equal(art.sand.reduce((a,b)=>a+b,0),art.order[i].length);
+        const frame=plate.render(art.sand,true);
+        for(let y=0;y<plate.height;y++)for(let x=0;x<plate.width;x++){
+            if(plate.mask[(y>>1)*artwork.ART_WIDTH+(x>>1)]===i+1)continue;
+            const p=(y*plate.width+x)*4;
+            for(let k=p;k<p+4;k++)assert.equal(frame[k],empty[k]);
+        }
+        art.reset([0,0,0]);
+        assert.deepEqual(plate.render(art.sand,true),empty);
+    }
+});
+
+test('nap streams accelerate, land locally and leave a persistent slope without changing the ledger', () => {
+    const level=levels.TRIALS.find(l=>l.trial==='nap');
+    const art=new artwork.Artwork(level.regions), pour=new GravityPour(art);
+    pour.release(2,118,-190);
+    const grain=pour.grains[0];
+    pour.advance(.1);
+    const {x,y,vy}=grain;
+    pour.advance(.1);
+    assert.ok(grain.vy>vy && grain.y-y>vy*.1 && Math.abs(grain.x-x)<2);
+    assert.ok(!art.sand.some(Boolean));
+    for(let i=0;i<120 && !art.amounts[2];i++)pour.advance(1/90);
+    assert.ok(art.amounts[2]>0 && art.amounts[2]<100);
+    assert.ok(art.sand.every((n,i)=>!n || (art.mask[i]===3 && Math.abs(i%240-118)<25)));
+    const settle=()=>{
+        for(let i=0;i<240 && pour.active;i++)pour.advance(1/60);
+        assert.ok(!pour.active);
+    };
+    settle();
+    assert.equal(art.amounts[2], Math.floor(art.order[2].length/12));
+    const slope=art.sand.slice();
+    pour.checkpoint();
+    pour.release(2,5,-100);
+    settle();
+    const second=art.sand.slice();
+    pour.undo();
+    assert.deepEqual(art.sand,slope);
+    pour.release(2,5,-100);
+    settle();
+    assert.deepEqual(art.sand,second);
+});
+
+test('nap pours overlapping waves at multiple frame rates and never paints missing sand', () => {
+    const level=levels.TRIALS.find(l=>l.trial==='nap'), g=new Game(level);
+    const art=new artwork.Artwork(level.regions), pour=new GravityPour(art);
+    while(g.phase===Phase.Ready){
+        const turn=g.swap(g.hint(false));
+        const before=g.ledger.snapshot();
+        for(const round of turn.rounds){
+            pour.emit(round,i=>[(i%7+.5)*34,-(7-Math.floor(i/7))*34]);
+            pour.advance(.25);
+        }
+        for(let i=0;i<150 && pour.active;i++)pour.advance(1/30);
+        assert.ok(!pour.active);
+        assert.deepEqual(art.amounts,level.regions.map((r,i)=>Math.floor(art.order[i].length*before.filled[i]/r.units)));
+        assert.deepEqual(g.ledger.snapshot(),before);
+        g.finish();
+    }
+    assert.ok(art.sand.every(n=>n===1));
+});
+
 test('trial presets have aligned paintings, are winnable and preserve sand', () => {
-    assert.equal(levels.TRIALS.length,7);
+    assert.equal(levels.TRIALS.length,8);
     for(const l of levels.TRIALS){
         const game=new Game(l);
         const art=new artwork.Artwork(l.regions);
@@ -521,10 +600,14 @@ test('safe area keeps all portrait content inside the screen and rectangular boa
         const f=layout.fit(width,height,gaps);
         assert.ok(f.scale*750+gaps.left+gaps.right<=width+1e-8);
         assert.ok(f.scale*layout.DESIGN.height+gaps.top+gaps.bottom<=height+1e-8);
-        const view = layout.workshopLayout((height-gaps.top-gaps.bottom)/f.scale);
-        assert.ok(view.boardY - layout.GAME_LAYOUT.width / 2 > view.jarY + 60);
-        assert.ok(view.jarY - 70 > view.paintingY + view.paintingHeight / 2 + 19);
-        assert.ok(view.paintingY - view.paintingHeight / 2 - 19 > -600 - view.offset);
+        for (const [daily,tip,reserve] of [[false,false,0],[false,true,44],[true,true,78]]) {
+            const view = layout.workshopLayout((height-gaps.top-gaps.bottom)/f.scale,daily,tip);
+            const halfFrame = view.paintingHeight * 159/280;
+            assert.ok(view.boardY - layout.GAME_LAYOUT.width / 2 > view.jarY + 60);
+            assert.ok(view.jarY - 60 > view.paintingY + halfFrame);
+            assert.ok(view.paintingY - halfFrame > -614 - view.offset + reserve);
+            assert.ok(view.paintingWidth * 456/420 < 750);
+        }
     }
     assert.equal(layout.cellAt(-61,-10,60,7,4),16);
     assert.equal(layout.swipeNeighbor(3,0,-131,60,7,4),10);

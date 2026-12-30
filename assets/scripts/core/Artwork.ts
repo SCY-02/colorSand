@@ -151,7 +151,12 @@ export class Artwork {
             }
             this.base[i * 4 + 3] = this.tinted[i * 4 + 3] = 255;
         }
-        for (const cells of this.order) cells.sort((a, b) => Math.floor(b / W) - Math.floor(a / W) ||
+        // Keep the same settled contour after a redraw or undo. Only the fill order
+        // changes, never the region mask or the number of grains.
+        const ridge = regions[0]?.artwork === 'nap' ?
+            Array.from({length: W}, (_,x) => 4*Math.sin(x/17) + 1.5*Math.sin(x/7)) : undefined;
+        const depth = (i: number) => Math.floor(i / W) + (ridge ? ridge[i % W] + hash(i % W,i / W | 0)/18 : 0);
+        for (const cells of this.order) cells.sort((a, b) => depth(b) - depth(a) ||
             hash(a % W, a / W | 0) - hash(b % W, b / W | 0));
         for (const entries of this.entries) {
             // Feed separated pockets in a reproducible order without a left-to-right bias.

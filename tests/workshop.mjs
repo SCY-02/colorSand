@@ -80,11 +80,95 @@ test('all trials are available without campaign progress and do not write galler
     workshop.onDestroy();
 });
 
+test('nap trial pours straight into the relief, undoes and finishes through board input', () => {
+    const {root,workshop}=boot();
+    click(root,'玩法试玩');
+    click(root,'午睡的小猫');
+    const screen=workshop.screen, game=screen.game, board=find(root,'三消棋盘');
+    assert.equal(screen.jarGroup.active,false);
+    assert.equal(screen.goals.cards.length,3);
+    function swipeHint(){
+        const {a,b}=game.hint(false);
+        touch(board,event.TOUCH_START,a);
+        touch(board,event.TOUCH_END,b);
+        tick(workshop,12);
+        game.ledger.assert();
+    }
+    swipeHint();
+    assert.deepEqual(game.ledger.state.filled,[0,0,3]);
+    click(root,'撤销');
+    tick(workshop,1);
+    assert.equal(game.steps,9);
+    assert.ok(!screen.painting.artwork.sand.some(Boolean));
+    for(let i=0;i<9 && !game.ledger.complete;i++)swipeHint();
+    assert.deepEqual(game.ledger.state.filled,[9,9,12]);
+    assert.ok(text(root,'午睡的小猫 · 试玩完成'));
+    assert.equal(store.has('colorsand-save'),false);
+    workshop.onDestroy();
+});
+
+test('campaign waits for grain contact, pauses in flight and restores the exact sand surface on undo', () => {
+    const {root,workshop}=boot();
+    assert.ok(workshop.preview.artwork.sand.some(Boolean));
+    click(root,'开始游戏');
+    const screen=workshop.screen, g=screen.game, art=screen.painting.artwork;
+    const board=find(root,'三消棋盘');
+    const move=()=>{
+        const {a,b}=g.hint(false);
+        touch(board,event.TOUCH_START,a);
+        touch(board,event.TOUCH_END,b);
+    };
+    move();
+    tick(workshop,.28);
+    assert.ok(screen.painting.pour.active);
+    assert.ok(find(root,'重力落砂').getComponent(cc.Graphics).paths>0);
+    assert.ok(!art.sand.some(Boolean));
+    click(root,'设置');
+    const falling=structuredClone(screen.painting.pour.grains);
+    tick(workshop,1);
+    assert.deepEqual(screen.painting.pour.grains,falling);
+    click(root,'继续游戏');
+    tick(workshop,8);
+    assert.deepEqual(screen.visualFilled,g.ledger.state.filled);
+    const surface=art.sand.slice();
+    assert.ok(surface.some(Boolean));
+    move();
+    tick(workshop,8);
+    click(root,'撤销');
+    assert.deepEqual(art.sand,surface);
+    assert.deepEqual(screen.visualFilled,g.ledger.state.filled);
+    workshop.onDestroy();
+});
+
+test('both Cocos pipe levels feed the selected outlet before the blue mold fills', () => {
+    const {root,workshop}=boot();
+    const {TRIALS}=require('../.test-output/runtime/core/Levels.js');
+    for(const level of [LEVELS[8],TRIALS.find(l=>l.trial==='pipe')]){
+        workshop.play(8,level);
+        const screen=workshop.screen, g=screen.game, board=find(root,'三消棋盘');
+        assert.ok(g.switchTrial());
+        const move=g.board.legal(g.grid).find(m=>g.preview(m).units[2]>0);
+        touch(board,event.TOUCH_START,move.a);
+        touch(board,event.TOUCH_END,move.b);
+        const pour=screen.painting.pour;
+        for(let i=0;i<80&&!pour.active;i++) tick(workshop,1/60);
+        const stream=pour.grains.filter(grain=>grain.region===1);
+        assert.ok(stream.length);
+        assert.ok(stream.every(grain=>grain.x>120 && grain.delay>0));
+        assert.deepEqual(screen.visualFilled,[0,0,0,0]);
+        tick(workshop,10);
+        assert.deepEqual(screen.visualFilled,g.ledger.state.filled);
+        assert.ok(!pour.active);
+    }
+    workshop.onDestroy();
+});
+
 test('bottle selection is free and undo restores the visible mix after a pour', () => {
     const {root,workshop}=boot();
     click(root,'玩法试玩');
     click(root,'春日调色坊');
     const screen=workshop.screen, g=screen.game;
+    assert.deepEqual(screen.pigments.slice(0,2),[6,7]);
     click(root,'嫩绿调色瓶');
     assert.equal(g.choice,1);
     click(root,'青调色瓶');
@@ -306,6 +390,43 @@ test('pressed sand wets from the contact edge and erodes outside-in', () => {
     assert.deepEqual(pixel(eroded,24,24),center);
     assert.equal(pixel(layer.draw(1,1),24,24)[3],0);
     layer.destroy();
+});
+
+test('artwork inspection shares the current texture and leaves the game untouched', () => {
+    const { root, workshop }=boot();
+    click(root,'开始游戏');
+    const screen=workshop.screen, model=screen.game;
+    const before=model.snapshot(), picture=find(root,'沙画作品');
+    picture.emit(event.TOUCH_END,{target:picture});
+    const overlay=find(root,'查看沙画');
+    assert.ok(overlay);
+    assert.equal(model.hint(false),undefined);
+    assert.equal(find(root,'作品预览').getComponent(cc.Sprite).spriteFrame,
+        find(root,'画布动态纹理').getComponent(cc.Sprite).spriteFrame);
+    overlay.emit(event.TOUCH_END);
+    assert.ok(model.hint(false));
+    assert.deepEqual(model.snapshot(),before);
+    workshop.onDestroy();
+});
+
+test('goal cards show collected amounts, complete, flip and rewind', () => {
+    const { root, workshop }=boot();
+    workshop.play(4);
+    const screen=workshop.screen, goals=screen.goals;
+    const before=screen.game.ledger.snapshot();
+    const next={...before,filled:[9,2],stage:1};
+    assert.equal(goals.cards[0].count.string,'0 / 9');
+    goals.update(next);
+    assert.equal(goals.cards[0].check.node.active,true);
+    goals.step(.1);
+    assert.ok(goals.cards[0].count.node.sx>1);
+    goals.step(.26);
+    assert.equal(goals.cards[0].count.string,'2 / 9');
+    goals.update(before,true);
+    assert.equal(goals.cards[0].check.node.active,false);
+    assert.equal(goals.cards[0].count.string,'0 / 9');
+    assert.equal(goals.root.sx,1);
+    workshop.onDestroy();
 });
 
 test('sugar reacts to cascades, low moves and applause, and releases the atlas', () => {

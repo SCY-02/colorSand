@@ -93,8 +93,8 @@
       768,
       512
     ],
-    "bytes": 64429,
-    "source": "art/source/blocks/star-tools.png",
+    "bytes": 155603,
+    "source": "art/source/blocks/relief-specials.png",
     "light": "upper left",
     "purpose": "blocks"
   },
@@ -104,8 +104,8 @@
       768,
       512
     ],
-    "bytes": 47438,
-    "source": "art/source/blocks/star-tools.png",
+    "bytes": 128132,
+    "source": "art/source/blocks/relief-specials.png",
     "light": "upper left",
     "purpose": "blocks"
   },
@@ -115,8 +115,8 @@
       768,
       512
     ],
-    "bytes": 61590,
-    "source": "art/source/blocks/star-tools.png",
+    "bytes": 126416,
+    "source": "art/source/blocks/relief-specials.png",
     "light": "upper left",
     "purpose": "blocks"
   },
@@ -126,8 +126,8 @@
       768,
       512
     ],
-    "bytes": 64488,
-    "source": "art/source/blocks/star-tools.png",
+    "bytes": 120738,
+    "source": "art/source/blocks/relief-specials.png",
     "light": "upper left",
     "purpose": "blocks"
   },
@@ -137,8 +137,8 @@
       768,
       512
     ],
-    "bytes": 47333,
-    "source": "art/source/blocks/star-tools.png",
+    "bytes": 122217,
+    "source": "art/source/blocks/relief-specials.png",
     "light": "upper left",
     "purpose": "blocks"
   },
@@ -537,5 +537,16 @@
     "source": "art/source/blocks/sugar-poses.png",
     "light": "upper left",
     "purpose": "icons"
+  },
+  {
+    "path": "assets/resources/art/backgrounds/soft-desk.png",
+    "size": [
+      120,
+      228
+    ],
+    "bytes": 52925,
+    "source": "art/source/blocks/desk.png",
+    "light": "upper left",
+    "purpose": "backgrounds"
   }
 ]

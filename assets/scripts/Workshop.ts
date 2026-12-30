@@ -38,7 +38,9 @@ export class Workshop extends Component {
         this.audio = new AudioManager(this.node, this.save.data.preferences);
         this.tiles = new TileArt(() => this.screen?.refreshArt());
         this.desk = graphics(this.node, '晴空沙丘');
-        this.backdrop = surface(this.desk.node, 'backgrounds/workshop', 480, 912);
+        this.backdrop = surface(this.desk.node, 'backgrounds/soft-desk', 480, 912);
+        const veil = graphics(this.backdrop, '柔光');
+        rect(veil, -240, -456, 480, 912, '#FFF5E396');
         this.started = true;
         this.cleanup = this.platform.lifecycle(
             () => { this.audio.suspend(true); this.screen?.setBackground(true); },
@@ -123,11 +125,11 @@ export class Workshop extends Component {
     private trials(): void {
         const page = this.newPage('玩法试玩');
         label(page,'彩砂试验室',0,642,53,660).color = tint(GREEN);
-        label(page,'同色渐变 · 任选一幅体验，或试试双砂调色',0,566,26,680);
+        label(page,'任选一幅体验',0,566,26,680);
         const themes = ['三消与方向侵染','混色与防染膜','蓝砂管道与分流','藤蔓与二次传播','光带与彩虹砂','分层绘画与解锁'];
         TRIALS.forEach((trial,i)=>{
-            if (trial.trial === 'blend') {
-                this.control(page, trial.name, 154, -634, 368, () => this.play(trial.id-1,trial),true,90);
+            if (trial.trial === 'blend' || trial.trial === 'nap') {
+                this.control(page, trial.name, trial.trial === 'nap' ? 224 : -24, -634, 236, () => this.play(trial.id-1,trial),true,82);
                 return;
             }
             const tile = graphics(page,trial.name,(i%2-.5)*348,336-Math.floor(i/2)*360,326,334);
@@ -137,7 +139,7 @@ export class Workshop extends Component {
             label(tile.node,themes[i],0,-126,25,300).color = tint(GREEN);
             tile.node.on(Node.EventType.TOUCH_END,()=>{ this.audio.unlock(); this.play(trial.id-1,trial); });
         });
-        this.control(page,'返回首页',-196,-634,276,()=>this.menu(),false,90);
+        this.control(page,'返回首页',-248,-634,188,()=>this.menu(),false,82);
     }
 
     private play(index: number, challenge?: Level): void {

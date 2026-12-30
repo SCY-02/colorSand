@@ -11,10 +11,18 @@
 | 橙色 | `#FF924F` | 花朵 |
 | 紫色 | `#BC92F3` | 星星 |
 
+## 对局视觉层级
+
+棋盘与当前收集目标优先，步骤和沙画其次。阶段内每个目标显示已填砂量、需求总量和同色进度条。同色分流按画作区域分别标注。普通提示短暂浮现，分流、保护、调色及必要机关信息保留。
+
+画布宽高比为 3:2，按瓶架与工具之间的可用空间等比缩放。点击画布查看当前填砂结果，再次点击返回。调色配方的两个选择按钮继续响应原有操作。最后一批砂落下并达成所有任务后自动展示完整作品。
+
+横消、竖消、十字消使用奶白浮雕箭头。爆炸块使用带亮色裂纹的圆形砂弹，彩虹块保留彩砂层纹。五类特殊砂块都保留原色方形底座。
+
 ## 运行资源
 
-- 棋子位于 `assets/resources/art/blocks/sand-*.png`，每张 256 × 256，图案依次为心、太阳、水滴、叶、花、星。特殊棋子由 star-tools.png 打包为五张 768 × 512 三列两行索引图，执行 ` .\tools\pack_specials.ps1` 重新生成。旧版 special_art.py 会覆盖它们。保留 .meta 与 UUID。
+- 棋子位于 `assets/resources/art/blocks/sand-*.png`，每张 256 × 256，图案依次为心、太阳、水滴、叶、花、星。特殊棋子由 relief-specials.png 打包为五张 768 × 512 三列两行索引图，执行 `.\tools\pack_specials.ps1` 重新生成。旧版 special_art.py 会覆盖它们。保留 .meta 与 UUID。
 - `art/source/blocks/` 中 relief.png 为三列两行，tools.png 为两列两行，顺序为撤销、提示、调色、洗牌。desk.png 和 sugar.png 是工坊与橘猫原图。Windows 下在根目录执行 `.\tools\pack_workshop.ps1` 重新打包贴图及 48 × 48 动画采样。普通运行无需再打包。旧版 molded_sand.py 会覆盖新版棋子，不要混用。
-- `assets/resources/art/icons/` 存放工具与砂糖，背景为 `backgrounds/workshop.png`。玻璃前层为 `bottles/crystal.png`，瓶中砂量由 JarView 动态绘制。砂糖的六个动作位于 icons/sugar-poses.png，单帧 192 × 192，依次为等待、星星眼、惊讶、紧张、张爪、合爪。通关时自动拍爪，点击跳过也会显示最终画作。
+- `assets/resources/art/icons/` 存放工具与砂糖，Cocos 使用低分辨率柔焦背景 `backgrounds/soft-desk.png` 与奶油色遮罩，离线试玩对 `backgrounds/workshop.png` 应用模糊。玻璃前层为 `bottles/crystal.png`，瓶中砂量由 JarView 动态绘制。砂糖的六个动作位于 icons/sugar-poses.png，单帧 192 × 192，依次为等待、星星眼、惊讶、紧张、张爪、合爪。通关时自动拍爪，点击跳过也会显示最终画作。
 - 沙画网格 240 × 160，精细图像 480 × 320。SeasonCanvas 的浮雕模式用约 12% 的色彩提示未填区域，背景跟随实际可见填砂比例显色。每个目标区的填入独立于背景。动画和粒子不写入账本。
 - `npm run trials` 重新导出离线页面。打开后选择「第 1 关 · 花田初晓」或使用 URL 片段 `#first`。该页使用同一核心和贴图，界面由 HTML 实现。

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>彩砂物语 · 午睡的小猫 | 画布材质对照</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#ede0cf;color:#633f28;text-align:center;font:600 14px "Microsoft YaHei",sans-serif}
+main{display:flex;gap:8px;max-width:1186px;margin:auto;overflow:auto;scroll-snap-type:x mandatory}
+article{container-type:inline-size;flex:1;scroll-snap-align:center}
+section{padding:3cqw 4cqw;background:linear-gradient(#fff2df70,#fff2df70),url(../../assets/resources/art/backgrounds/soft-desk.png) center/cover;font-size:3.6cqw}
+header,footer,.targets,nav,label{display:flex;justify-content:space-around;align-items:center}
+header{gap:2cqw}
+header>div,footer div,button{border:1px solid white;background:linear-gradient(#fffdf6,#fff0d7);border-radius:5cqw;box-shadow:0 3px #d8a975,0 6px 9px #72400d20}
+.mission{flex:1;padding:1cqw}
+.targets{margin-top:1cqw}
+.target{display:flex;align-items:center;gap:.4cqw;position:relative;padding-bottom:2cqw;font-size:3.3cqw}
+.target img{width:7.4cqw}
+.target:after{content:"";position:absolute;bottom:0;width:100%;height:1.2cqw;border-radius:1cqw;background:linear-gradient(to right,var(--tone) var(--fill),#e6d4b9 var(--fill))}
+.steps{width:17cqw;padding:1.3cqw 0;font-size:2.8cqw}
+.steps b{display:block;font-size:7cqw}
+.pause{padding:2cqw 3cqw;font-size:5cqw}
+.board{margin:4cqw auto 0;display:grid;grid-template-columns:repeat(7,1fr);gap:.6cqw;border-radius:5cqw;border:2cqw solid #fff1d8;background:#eadac5;box-shadow:0 0 0 3px #e9c79d,0 6px #c89d76,0 9px 10px #75431821}
+img{display:block;width:100%}
+.caption{margin:4cqw 0 2cqw;letter-spacing:.12em;font-size:3.4cqw}
+.frame{position:relative;border:1.5cqw solid #fae6be;border-radius:4cqw;box-shadow:0 0 0 2px #fffef4,0 5px #ceab78,0 7px 8px #453c2520;cursor:zoom-in}
+.picture{aspect-ratio:1.8;position:relative;overflow:hidden;border-radius:2.6cqw;background:#ffefd4}
+.layer{position:absolute;inset:0;background:url(cats.png) center var(--row)/100% 302%}
+.mold{filter:grayscale(1) contrast(.36) brightness(1.32) sepia(.22)}
+.sand{--y:var(--empty);clip-path:polygon(0 var(--y),12% calc(var(--y) + 2%),21% var(--y),31% calc(var(--y) - 5%),36% calc(var(--y) - 6%),48% var(--y),56% calc(var(--y) + 2%),69% var(--y),75% calc(var(--y) - 2%),90% calc(var(--y) + 2%),100% var(--y),100% 100%,0 100%);transition:clip-path .45s ease-out}
+.mascot{position:absolute;width:12%;bottom:-2%;right:-5%;pointer-events:none}
+footer{margin:5cqw auto 2cqw}
+footer div{width:13cqw;border-radius:50%;position:relative;border:2px solid #f5ce92}
+footer span{position:absolute;right:-1cqw;top:-1cqw;background:#ffe4a1;border-radius:2em;padding:.1em .4em;font-size:3cqw}
+h2{font-size:4.3cqw;margin:3cqw auto}
+nav{padding:14px 8px;flex-wrap:wrap;gap:12px;background:#fff9ef}
+input{width:100px;margin:0 8px}
+button{color:inherit;font:inherit;padding:6px 14px;cursor:pointer}
+dialog{border:none;padding:8px;background:#fff2d7;border-radius:20px;width:min(94vw,1024px);cursor:zoom-out}
+dialog::backdrop{background:#342313ba}
+@media(max-width:850px){article{flex:0 0 min(100%,390px)}nav{position:sticky;bottom:0;z-index:2}input{width:15vw}label{font-size:12px}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs></defs></svg>
+<main></main>
+<nav></nav>
+<p>拖动各色砂量，观察对应区域显色 · 点击画布放大 · 窄屏可左右滑动比较</p>
+<dialog aria-label="放大画布"></dialog>
+<script>
+const root='../../assets/resources/art/';
+const colors=['blue','green','orange','red'];
+const names=['天空','草坪','小猫'], limits=[9,9,12], tones=['#5ab7f4','#79d59b','#ff924f'];
+const tile=i=>'<img src="'+root+'blocks/sand-'+colors[i]+'.png" alt="">';
+const main=document.querySelector('main'), nav=document.querySelector('nav'), zoom=document.querySelector('dialog');
+// Derive preview masks from the three pigment families. Production art needs authored region masks.
+['0 -1 1','0 1 -1','1 -1 0'].forEach((channel,i)=>{
+  const alpha=channel.split(' ').map(x=>Number(x)*22).join(' ');
+  document.querySelector('defs').insertAdjacentHTML('beforeend','<filter id="pigment'+i+'" color-interpolation-filters="sRGB"><feColorMatrix result="base" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  '+alpha+' 0 -0.7"/>'+
+    (i===1?'<feColorMatrix in="SourceGraphic" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -22 22 0 0 -0.7" result="green"/><feComposite in="green" in2="base" operator="in"/>':'')+'</filter>');
+  nav.insertAdjacentHTML('beforeend','<label>'+names[i]+'<input type="range" min="0" max="'+limits[i]+'" value="'+limits[i]+'" style="accent-color:'+tones[i]+'"></label>');
+});
+const board=['0232303','1022102','0220020','2112211','1123213','1221020','3103202'].join('').split('').map(tile).join('');
+const targets=limits.map((n,i)=>'<div class="target t'+i+'" style="--tone:'+tones[i]+'">'+tile(i)+'<span></span>/'+n+'</div>').join('');
+const items=['undo','hint','paint','shuffle'].map((key,i)=>'<div><img src="'+root+'icons/'+key+'.png" alt=""><span>'+[3,12,1,3][i]+'</span></div>').join('');
+const layers=limits.map((_,i)=>'<div class="layer sand s'+i+'" style="filter:url(#pigment'+i+')"></div>').join('');
+['A　平面分区彩砂画','B　立体浮雕彩砂画','C　微缩立体沙雕'].forEach((title,i)=>{
+  main.insertAdjacentHTML('beforeend','<article><section><header><div class="mission">午睡的小猫<div class="targets">'+targets+'</div></div><div class="steps"><b>7</b>剩余步数</div><div class="pause">Ⅱ</div></header><div class="board">'+board+'</div><div class="caption"></div><div class="frame" role="button" tabindex="0" aria-label="放大'+title+'"><div class="picture" style="--row:'+i*50+'%"><div class="layer mold"></div>'+layers+'<div class="layer full"></div></div><img class="mascot" src="'+root+'icons/sugar.png" alt=""></div><footer>'+items+'</footer></section><h2>'+title+'</h2></article>');
+});
+const inputs=[...nav.querySelectorAll('input')];
+function update(){
+  let total=0;
+  inputs.forEach((input,i)=>{
+    const n=+input.value, pct=100*n/limits[i];
+    total+=n;
+    document.querySelectorAll('.t'+i).forEach(el=>{
+      el.style.setProperty('--fill',pct+'%');
+      el.querySelector('span').textContent=n;
+    });
+    document.querySelectorAll('.s'+i).forEach((el,j)=>{
+      const [top,bottom]=[[-3,j===2?100:76],[51,100],[-3,96]][i];
+      el.style.setProperty('--empty',(n?bottom-(bottom-top)*pct/100:107)+'%');
+    });
+  });
+  document.querySelectorAll('.full').forEach(el=>el.hidden=total!==30);
+  document.querySelectorAll('.caption').forEach(el=>el.textContent=(total===30?'作品完成':'填砂进度')+'　'+total+' / 30');
+}
+nav.oninput=update;
+['空模具','填满'].forEach((name,k)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>{inputs.forEach((el,i)=>el.value=k*limits[i]);update()};
+  nav.append(button);
+});
+document.querySelectorAll('.frame').forEach(el=>{
+  el.onclick=()=>{zoom.replaceChildren(el.firstElementChild.cloneNode(true));zoom.showModal()};
+  el.onkeydown=e=>{if(e.key==='Enter')el.click()};
+});
+zoom.onclick=()=>zoom.close();
+if(location.hash){
+  document.body.style.overflow='hidden';
+  if(location.hash==='#progress')inputs[2].value=6;
+}
+update();
+</script>
+</html>

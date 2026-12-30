@@ -1,4 +1,4 @@
-# Export the five indexed sprite sheets, retaining the gold and ivory accessories.
+# Export the five indexed sprite sheets, keeping the cream arrows and rainbow inlay.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
@@ -22,7 +22,7 @@ public static class WorkshopStars {
           (int)(c.B*(1-f)+f*(baseValue+light*(dye&255))));
     }
     public static void Pack(string root) {
-        using(var src = new Bitmap(Path.Combine(root,"art/source/blocks/star-tools.png")))
+        using(var src = new Bitmap(Path.Combine(root,"art/source/blocks/relief-specials.png")))
         for (int k=0;k<5;k++) {
             int index=Math.Max(0,k-1);
             using(var body=new Bitmap(256,256))
@@ -30,14 +30,14 @@ public static class WorkshopStars {
                 using(var g=Graphics.FromImage(body)){
                     g.InterpolationMode=InterpolationMode.HighQualityBicubic;
                     g.PixelOffsetMode=PixelOffsetMode.HighQuality;
-                    g.DrawImage(src,new Rectangle(4,4,248,248),index%2*627,index/2*627-(index==2?16:0),627,627,GraphicsUnit.Pixel);
+                    g.DrawImage(src,new Rectangle(4,4,248,248),index%2*627,index/2*627,627,627,GraphicsUnit.Pixel);
                 }
-                if(k==1)body.RotateFlip(RotateFlipType.Rotate90FlipX);
+                // Reflect only the raised arrow, keeping the bottom edge of the mold in place.
                 var pal=atlas.Palette;
                 pal.Entries[0]=Color.Transparent;
                 // 30 tonal values per pigment, plus warm metals, neutrals and rainbow bands.
                 for(int i=0;i<6;i++)for(int j=0;j<30;j++){
-                    int v=Math.Min(255,56+j*10), w=Math.Max(0,j-19)*22;
+                    int v=Math.Min(255,56+j*12), w= j<17 ? 0 : (j-17)*16;
                     pal.Entries[1+i*30+j]=Mix(Color.FromArgb(v,w,w),dyes[i]);
                 }
                 for(int j=0;j<24;j++){
@@ -45,7 +45,7 @@ public static class WorkshopStars {
                     pal.Entries[181+j]=Color.FromArgb(v,(int)(v*.91),(int)(v*.74));
                     pal.Entries[205+j]=Color.FromArgb(v,(int)(v*(.52+.014*j)),(int)(v*.06));
                 }
-                for(int j=0;j<24;j++)pal.Entries[229+j]=Color.FromArgb(255,190+j*2,116+j*5);
+                for(int j=0;j<24;j++)pal.Entries[229+j]=Color.FromArgb(186+j*3,163+j*4,138+j*5);
                 pal.Entries[253]=Color.FromArgb(255,252,239);
                 pal.Entries[254]=Color.FromArgb(255,216,88);
                 pal.Entries[255]=Color.FromArgb(255,236,158);
@@ -53,10 +53,11 @@ public static class WorkshopStars {
                 var bytes=new byte[768*512];
                 var lookup=new byte[32768];
                 for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                    var c=body.GetPixel(x,y);
-                    if(c.A<130 || (k<2 && (x>245 || y>245))) continue;
+                    bool inlay = (x>=62 && x<194 && y>=22 && y<227) || (x>=22 && x<235 && y>=64 && y<193);
+                    var c=k==1 && inlay ? body.GetPixel(y,x>214 ? 428-x : x) : body.GetPixel(x,y);
+                    if(c.A<130) continue;
                     for(int i=0;i<6;i++){
-                        var d=k==4 && c.R>c.G && c.R>c.B && y>88 && y<137-x*.14 ? c : Mix(c,dyes[i]);
+                        var d=k==4 && (x-126)*(x-126)+(y-124)*(y-124)<82*82 ? c : Mix(c,dyes[i]);
                         int key=(d.R>>3)*1024+(d.G>>3)*32+(d.B>>3);
                         if(lookup[key]==0){
                             int best=int.MaxValue;

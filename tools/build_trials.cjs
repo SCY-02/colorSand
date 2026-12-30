@@ -4,7 +4,7 @@ const { TRIALS, LEVELS } = require('../.test-output/core/Levels.js');
 const { PAINTINGS } = require('../.test-output/core/SeasonData.js');
 const used = [...TRIALS, LEVELS[0]].map(l=>l.regions[0].artwork || l.regions.map(r=>r.id).join(','));
 const paintings = Object.fromEntries(used.map(k=>[k,PAINTINGS[k]]));
-const parts = ['Palette','Random','Board','Ledger','Levels','Mechanics','Game','SeasonCanvas','Artwork'].map(name =>
+const parts = ['Palette','Random','Board','Ledger','Levels','Mechanics','Game','NapData','SeasonCanvas','Artwork','GravityPour'].map(name =>
     '"./'+name+'":function(exports,require){\n'+fs.readFileSync('.test-output/core/'+name+'.js','utf8')+'\n}');
 const images = {};
 for (const key of ['sand-red','sand-yellow','sand-blue','sand-green','sand-orange','sand-purple',
@@ -19,3 +19,5 @@ const html = fs.readFileSync('tools/trials.html','utf8')
     .replace('/*PICTURES*/',()=>JSON.stringify(paintings))
     .replace('/*TEXTURES*/',()=>JSON.stringify(images));
 fs.writeFileSync('彩砂物语-六关试玩.html',html);
+fs.mkdirSync('build', {recursive:true});
+fs.writeFileSync('build/彩砂物语-午睡的小猫.html', html.replace('/*START*/', "if(!location.hash)start(TRIALS.findIndex(l=>l.trial==='nap'));"));
